@@ -32,7 +32,7 @@
 ## Quick Start
 
 ### 1. Add ROM Files
-Commodore ROMs are not included in this repository. Place the following files in [`ROMS/`](ROMS/README.txt):
+Commodore ROMs may not be included in this repository. Place the following files in [`ROMS/`](ROMS/README.txt) if needed:
 
 | File | Size | Required? |
 | :--- | :--- | :--- |
