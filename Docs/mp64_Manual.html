@@ -1,0 +1,1167 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mp64 User Manual</title>
+  <link rel="icon" href="../res/mp64.ico">
+  <style>
+    :root {
+      --bg: #f4f5f8;
+      --surface: #ffffff;
+      --surface-alt: #f0f2f7;
+      --border: #d8dde8;
+      --text: #1b1f28;
+      --text-muted: #565f73;
+      --accent: #005a9e;
+      --accent-hover: #004578;
+      --accent-soft: #e6f1fa;
+      --code-bg: #1e2240;
+      --code-text: #d8e2ff;
+      --inline-code-bg: #eaedf4;
+      --inline-code-text: #1f2d52;
+      --kbd-bg: #f6f7fa;
+      --kbd-border: #c3c9d6;
+      --tip-bg: #eef6fc;
+      --tip-border: #0078d7;
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      --stripe-h: 5px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root[data-theme="auto"] {
+        --bg: #14161e;
+        --surface: #1d202b;
+        --surface-alt: #242836;
+        --border: #32384b;
+        --text: #edf0f7;
+        --text-muted: #a4adc2;
+        --accent: #6cc6ff;
+        --accent-hover: #97d7ff;
+        --accent-soft: rgba(108, 198, 255, 0.12);
+        --code-bg: #0f1224;
+        --code-text: #c9d6ff;
+        --inline-code-bg: #2a2f40;
+        --inline-code-text: #b7d7ff;
+        --kbd-bg: #2a2f40;
+        --kbd-border: #444b63;
+        --tip-bg: rgba(0, 120, 215, 0.14);
+        --tip-border: #4fa9f5;
+        --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #14161e;
+      --surface: #1d202b;
+      --surface-alt: #242836;
+      --border: #32384b;
+      --text: #edf0f7;
+      --text-muted: #a4adc2;
+      --accent: #6cc6ff;
+      --accent-hover: #97d7ff;
+      --accent-soft: rgba(108, 198, 255, 0.12);
+      --code-bg: #0f1224;
+      --code-text: #c9d6ff;
+      --inline-code-bg: #2a2f40;
+      --inline-code-text: #b7d7ff;
+      --kbd-bg: #2a2f40;
+      --kbd-border: #444b63;
+      --tip-bg: rgba(0, 120, 215, 0.14);
+      --tip-border: #4fa9f5;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 15px;
+      line-height: 1.62;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .rainbow-stripe {
+      height: var(--stripe-h);
+      background: linear-gradient(
+        90deg,
+        #e52521 0% 20%,
+        #f37f1c 20% 40%,
+        #f6d615 40% 60%,
+        #2fae44 60% 80%,
+        #0067b8 80% 100%
+      );
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .site-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .brand img {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      display: block;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.55rem;
+      line-height: 1.2;
+      letter-spacing: -0.01em;
+    }
+
+    .brand p {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .theme-switcher {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--surface-alt);
+    }
+
+    .theme-switcher button {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 7px 13px;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .theme-switcher button + button {
+      border-left: 1px solid var(--border);
+    }
+
+    .theme-switcher button:hover {
+      color: var(--text);
+      background: var(--accent-soft);
+    }
+
+    .theme-switcher button[aria-pressed="true"] {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    :root[data-theme="dark"] .theme-switcher button[aria-pressed="true"] {
+      color: #0e1320;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root[data-theme="auto"] .theme-switcher button[aria-pressed="true"] {
+        color: #0e1320;
+      }
+    }
+
+    .layout {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    .toc {
+      position: sticky;
+      top: calc(var(--stripe-h) + 20px);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 14px;
+      box-shadow: var(--shadow);
+      max-height: calc(100vh - 48px);
+      overflow-y: auto;
+    }
+
+    .toc h2 {
+      margin: 0 0 10px;
+      padding: 0 8px;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+
+    .toc ol {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .toc li {
+      margin: 1px 0;
+    }
+
+    .toc a {
+      display: block;
+      padding: 5px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 0.88rem;
+      line-height: 1.35;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .toc a:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .toc ol ol {
+      padding-left: 14px;
+      margin: 2px 0 4px;
+    }
+
+    .toc ol ol a {
+      font-size: 0.83rem;
+      padding: 3px 8px;
+    }
+
+    .content {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 30px 36px 36px;
+      box-shadow: var(--shadow);
+    }
+
+    section {
+      scroll-margin-top: 24px;
+      padding-top: 8px;
+    }
+
+    section + section {
+      margin-top: 32px;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.42rem;
+      letter-spacing: -0.01em;
+    }
+
+    h3 {
+      margin: 22px 0 10px;
+      font-size: 1.12rem;
+      scroll-margin-top: 24px;
+    }
+
+    h4 {
+      margin: 16px 0 8px;
+      font-size: 0.96rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    p {
+      margin: 0 0 12px;
+    }
+
+    ul, ol {
+      margin: 0 0 14px;
+      padding-left: 22px;
+    }
+
+    li {
+      margin-bottom: 5px;
+    }
+
+    a {
+      color: var(--accent);
+    }
+
+    a:hover {
+      color: var(--accent-hover);
+    }
+
+    code {
+      font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+      font-size: 0.89em;
+      background: var(--inline-code-bg);
+      color: var(--inline-code-text);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    pre {
+      margin: 12px 0 16px;
+      padding: 14px 18px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      border-radius: 8px;
+      overflow-x: auto;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      font-size: 0.82em;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--text);
+      background: var(--kbd-bg);
+      border: 1px solid var(--kbd-border);
+      border-bottom-width: 2px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      margin: 12px 0 16px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    thead th {
+      text-align: left;
+      background: var(--surface-alt);
+      color: var(--text);
+      font-weight: 600;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    tbody td {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    tbody tr:nth-child(even) td {
+      background: rgba(127, 138, 165, 0.04);
+    }
+
+    .callout {
+      margin: 14px 0 16px;
+      padding: 12px 16px;
+      background: var(--tip-bg);
+      border-left: 4px solid var(--tip-border);
+      border-radius: 0 8px 8px 0;
+      font-size: 0.93rem;
+    }
+
+    .callout strong {
+      color: var(--text);
+    }
+
+    .site-footer {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px 36px;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      text-align: center;
+    }
+
+    @media (max-width: 900px) {
+      .layout {
+        grid-template-columns: 1fr;
+        padding: 18px 14px 48px;
+      }
+
+      .toc {
+        position: static;
+        max-height: none;
+      }
+
+      .content {
+        padding: 22px 18px 28px;
+      }
+    }
+
+    @media print {
+      .rainbow-stripe,
+      .theme-switcher,
+      .toc {
+        display: none !important;
+      }
+
+      body {
+        background: #ffffff;
+        color: #000000;
+        font-size: 10.5pt;
+      }
+
+      .site-header {
+        box-shadow: none;
+        border-bottom: 2px solid #000;
+      }
+
+      .layout {
+        display: block;
+        padding: 12px 0;
+      }
+
+      .content {
+        border: 0;
+        box-shadow: none;
+        padding: 0;
+      }
+
+      section {
+        break-inside: avoid-page;
+      }
+
+      pre {
+        background: #f4f4f4;
+        color: #000000;
+        border: 1px solid #ccc;
+      }
+
+      a {
+        color: #000000;
+        text-decoration: underline;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="rainbow-stripe" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="../ArtWork/mp64.webp" alt="mp64 icon">
+        <div>
+          <h1>mp64 User Manual</h1>
+          <p>Native Windows Commodore 64 Emulator &middot; MSVC C++NEXT 2026 &middot; Win32 &middot; Direct2D</p>
+        </div>
+      </div>
+      <div class="theme-switcher" role="group" aria-label="Color theme">
+        <button type="button" data-set-theme="auto" aria-pressed="true">Auto</button>
+        <button type="button" data-set-theme="light" aria-pressed="false">Light</button>
+        <button type="button" data-set-theme="dark" aria-pressed="false">Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav class="toc" aria-label="Table of Contents">
+      <h2>Contents</h2>
+      <ol>
+        <li><a href="#overview">1. Overview &amp; Requirements</a></li>
+        <li><a href="#getting-started">2. Getting Started</a></li>
+        <li><a href="#keyboard">3. Keyboard Shortcuts &amp; Mapping</a></li>
+        <li>
+          <a href="#loading-software">4. Loading Software</a>
+          <ol>
+            <li><a href="#disk-images">1541 Disk Images (.D64, .G64)</a></li>
+            <li><a href="#prg-t64">PRG &amp; T64 Programs</a></li>
+            <li><a href="#cartridges">Cartridges (.CRT, .BIN)</a></li>
+            <li><a href="#datasette">Datasette Tape (.TAP)</a></li>
+          </ol>
+        </li>
+        <li><a href="#controllers">5. Controllers Setup</a></li>
+        <li><a href="#settings">6. Video, Audio &amp; Theme Settings</a></li>
+        <li><a href="#save-states">7. Save States &amp; Quick Save</a></li>
+        <li><a href="#debug-tools">8. Debug &amp; Developer Tools</a></li>
+        <li><a href="#config-files">9. Configuration &amp; Data Files</a></li>
+        <li><a href="#building">10. Building &amp; Running Tests</a></li>
+        <li><a href="#troubleshooting">11. Troubleshooting</a></li>
+        <li><a href="#license">12. License &amp; Attribution</a></li>
+      </ol>
+    </nav>
+
+    <main class="content">
+      <section id="overview">
+        <h2>1. Overview &amp; Requirements</h2>
+        <p><strong>mp64</strong> is a native Windows Commodore 64 emulator built with MSVC C++NEXT 2026 (<code>/std:c++latest</code>), Win32, and Direct2D.</p>
+
+        <h3>System Requirements</h3>
+        <ul>
+          <li><strong>OS:</strong> Windows 10 or Windows 11 (x64)</li>
+          <li><strong>Graphics:</strong> Direct2D-capable display adapter</li>
+          <li><strong>Audio:</strong> Standard Windows audio output (for SID emulation)</li>
+        </ul>
+
+        <h3>Required ROM Files</h3>
+        <p>Place the following Commodore 64 ROM files in the <code>ROMS/</code> folder:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Size</th>
+                <th>Purpose</th>
+                <th>Required?</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>CHAR.ROM</code></td>
+                <td>4 KB</td>
+                <td>Character generator ROM</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <td><code>KERNAL.ROM</code></td>
+                <td>8 KB</td>
+                <td>C64 KERNAL ROM</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <td><code>BASIC.ROM</code></td>
+                <td>8 KB</td>
+                <td>C64 BASIC V2 ROM</td>
+                <td>Yes</td>
+              </tr>
+              <tr>
+                <td><code>1541.ROM</code> (or <code>DOS1541.ROM</code>)</td>
+                <td>16 KB</td>
+                <td>Commodore 1541 drive ROM</td>
+                <td>Only for <code>.G64</code> true 1541 hardware emulation</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>ROM Search Order</h4>
+        <p><code>mp64</code> automatically searches for a <code>ROMS/</code> directory relative to the executable and current working directory:</p>
+        <ol>
+          <li><code>&lt;exe_dir&gt;\ROMS</code></li>
+          <li><code>&lt;exe_dir&gt;\..\ROMS</code>, <code>&lt;exe_dir&gt;\..\..\ROMS</code>, <code>&lt;exe_dir&gt;\..\..\..\ROMS</code></li>
+          <li><code>&lt;cwd&gt;\ROMS</code>, <code>&lt;cwd&gt;\..\ROMS</code>, <code>&lt;cwd&gt;\..\..\ROMS</code></li>
+        </ol>
+      </section>
+
+      <section id="getting-started">
+        <h2>2. Getting Started</h2>
+        <ol>
+          <li>Launch <code>mp64.exe</code> (for example, <code>build\Release\mp64.exe</code>).</li>
+          <li><code>mp64</code> automatically loads the ROMs and boots into the standard C64 BASIC <code>READY.</code> screen.</li>
+          <li>
+            <strong>Right-click</strong> anywhere on the C64 screen (or press the keyboard Menu key) to open the main context menu:
+            <ul>
+              <li>Attach/eject 1541 disks (<code>.D64</code> / <code>.G64</code>)</li>
+              <li>Load <code>.PRG</code> / <code>.T64</code> files</li>
+              <li>Save/load emulator states and Quick Save/Load</li>
+              <li>Attach/detach cartridges (<code>.CRT</code> / <code>.BIN</code>)</li>
+              <li>Attach/play/detach Datasette tapes (<code>.TAP</code>)</li>
+              <li>Configure controllers</li>
+              <li>Switch Video Standard (PAL / NTSC) and Audio (SID 6581 / 8580, Mute)</li>
+              <li>Switch Theme (Auto / Light / Dark)</li>
+              <li>Warm Reset, Cold Reset, Stop/Resume Emulation</li>
+              <li>Toggle Fullscreen (<kbd>F11</kbd>) and Debug Window (<kbd>F12</kbd>)</li>
+              <li>Open <strong>About mp64...</strong> or Exit</li>
+            </ul>
+          </li>
+          <li>You can resize the C64 screen window freely &mdash; the video output scales with aspect ratio preserved (nearest-neighbor pixel crispness).</li>
+        </ol>
+      </section>
+
+      <section id="keyboard">
+        <h2>3. Keyboard Shortcuts &amp; C64 Key Mapping</h2>
+
+        <h3>Emulator Shortcuts</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Key</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>F9</kbd></td>
+                <td>Quick Save state to <code>quicksave.m64s</code></td>
+              </tr>
+              <tr>
+                <td><kbd>F10</kbd></td>
+                <td>Quick Load state from <code>quicksave.m64s</code></td>
+              </tr>
+              <tr>
+                <td><kbd>F11</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd></td>
+                <td>Toggle Fullscreen</td>
+              </tr>
+              <tr>
+                <td><kbd>F12</kbd></td>
+                <td>Show / hide the Debug Window</td>
+              </tr>
+              <tr>
+                <td><kbd>Alt</kbd>+<kbd>F4</kbd></td>
+                <td>Exit <code>mp64</code></td>
+              </tr>
+              <tr>
+                <td>Right-click / <kbd>Menu</kbd></td>
+                <td>Open main screen context menu</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>PC-to-C64 Keyboard Mapping</h3>
+        <p>Letters (<code>A</code>&ndash;<code>Z</code>), digits (<code>0</code>&ndash;<code>9</code>), <kbd>Return</kbd>, <kbd>Space</kbd>, and Numpad digits/operators map directly to their C64 equivalents. Special and symbolic keys are mapped as follows:</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>PC Key</th>
+                <th>C64 Key</th>
+                <th>Notes</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><kbd>Esc</kbd></td>
+                <td><code>RUN/STOP</code></td>
+                <td>Breaks BASIC programs</td>
+              </tr>
+              <tr>
+                <td><kbd>Page Up</kbd></td>
+                <td><code>RESTORE</code></td>
+                <td>Triggers CIA2 NMI (<code>RUN/STOP+RESTORE</code> resets BASIC)</td>
+              </tr>
+              <tr>
+                <td><kbd>Tab</kbd></td>
+                <td><code>Commodore (C=)</code></td>
+                <td>Used for graphics characters and color codes</td>
+              </tr>
+              <tr>
+                <td><kbd>Home</kbd></td>
+                <td><code>CLR/HOME</code></td>
+                <td>Moves cursor home (<kbd>Shift</kbd>+<kbd>Home</kbd> clears screen)</td>
+              </tr>
+              <tr>
+                <td><kbd>Backspace</kbd> / <kbd>Delete</kbd></td>
+                <td><code>INST/DEL</code></td>
+                <td>Deletes character left of cursor</td>
+              </tr>
+              <tr>
+                <td><kbd>Insert</kbd></td>
+                <td><code>SHIFT+INST/DEL</code></td>
+                <td>Inserts a blank space</td>
+              </tr>
+              <tr>
+                <td><kbd>&rarr;</kbd> / <kbd>&larr;</kbd></td>
+                <td><code>CRSR Right</code> / <code>Left</code></td>
+                <td>Shift is handled automatically</td>
+              </tr>
+              <tr>
+                <td><kbd>&darr;</kbd> / <kbd>&uarr;</kbd></td>
+                <td><code>CRSR Down</code> / <code>Up</code></td>
+                <td>Shift is handled automatically</td>
+              </tr>
+              <tr>
+                <td><kbd>F1</kbd> &ndash; <kbd>F8</kbd></td>
+                <td><code>F1</code> &ndash; <code>F8</code></td>
+                <td>Even keys (<code>F2</code>, <code>F4</code>, <code>F6</code>, <code>F8</code>) apply shift automatically</td>
+              </tr>
+              <tr>
+                <td><kbd>Left Shift</kbd> / <kbd>Right Shift</kbd></td>
+                <td><code>L-Shift</code> / <code>R-Shift</code></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td><kbd>Ctrl</kbd> (L/R)</td>
+                <td><code>CTRL</code></td>
+                <td>Used for C64 color keys (<code>CTRL+1</code>&ndash;<code>8</code>) and <code>RVS ON/OFF</code></td>
+              </tr>
+              <tr>
+                <td><kbd>`</kbd> (grave/tilde)</td>
+                <td><code>&larr;</code> (left arrow)</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td><kbd>\</kbd> (backslash)</td>
+                <td><code>&pound;</code> (pound sign)</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td><kbd>=</kbd> / <kbd>+</kbd> (<kbd>Shift</kbd>+<kbd>=</kbd>)</td>
+                <td><code>=</code> / <code>+</code></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td><kbd>-</kbd></td>
+                <td><code>-</code></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td><kbd>;</kbd> / <kbd>:</kbd> (<kbd>Shift</kbd>+<kbd>;</kbd>)</td>
+                <td><code>;</code> / <code>:</code></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td><kbd>'</kbd> / <kbd>&quot;</kbd> (<kbd>Shift</kbd>+<kbd>'</kbd>)</td>
+                <td><code>'</code> / <code>&quot;</code></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td><kbd>[</kbd> / <kbd>]</kbd></td>
+                <td><code>[</code> / <code>]</code></td>
+                <td>Mapped to shifted <code>:</code> / <code>;</code></td>
+              </tr>
+              <tr>
+                <td><kbd>,</kbd> / <kbd>.</kbd> / <kbd>/</kbd></td>
+                <td><code>,</code> / <code>.</code> / <code>/</code></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td><kbd>Shift</kbd>+<kbd>2</kbd></td>
+                <td><code>@</code></td>
+                <td>Automatic C64 shift handling</td>
+              </tr>
+              <tr>
+                <td><kbd>Shift</kbd>+<kbd>6</kbd></td>
+                <td><code>&uarr;</code> (up arrow)</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td><kbd>Shift</kbd>+<kbd>8</kbd></td>
+                <td><code>*</code></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td><kbd>Shift</kbd>+<kbd>1,3,4,5,7,9,0</kbd></td>
+                <td><code>! # $ % &amp; ( )</code></td>
+                <td></td>
+              </tr>
+              <tr>
+                <td>Numpad <kbd>0</kbd>&ndash;<kbd>9</kbd>, <kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd> <kbd>.</kbd></td>
+                <td>Unshifted C64 digits &amp; operators</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="callout">
+          <strong>Tip:</strong> Any key currently bound to a C64 joystick port (for example, Arrow keys or Right Ctrl when Keyboard mode is enabled) is captured as controller input instead of typing into the C64.
+        </div>
+      </section>
+
+      <section id="loading-software">
+        <h2>4. Loading Software</h2>
+
+        <h3 id="disk-images">1541 Disk Images (<code>.D64</code>, <code>.G64</code>)</h3>
+        <p>Open the disk browser via <strong>Right-click &rarr; Attach Disk (1541)...</strong> or in the Debug Window via <strong>Drive &rarr; Attach 1541...</strong> / <strong>Attach Disc...</strong>.</p>
+
+        <h4>Using the Disk Browser</h4>
+        <ul>
+          <li><strong><code>Folder...</code>:</strong> Opens the Windows folder picker.</li>
+          <li><strong><code>Up</code></strong> (or <kbd>Backspace</kbd> in the list): Moves to the parent directory.</li>
+          <li><strong>Path bar</strong> + <strong><code>Go</code></strong> (or press <kbd>Enter</kbd>): Editable text box &mdash; paste or type any folder path, or a full path to a <code>.d64</code>/<code>.g64</code> file to jump straight to it and select it.</li>
+          <li><strong>File list:</strong> Displays <code>..</code> (parent folder), subfolders, and <code>.d64</code>/<code>.g64</code> disk images with shell icons, type, and size. Double-click or press <kbd>Enter</kbd> on a folder to open it, or on a disk image to attach it.</li>
+          <li><strong><code>Show all files</code>:</strong> Reveals non-disk files in the current directory for reference.</li>
+          <li>The last visited folder is automatically remembered in <code>mp64.ini</code> (<code>[Disk1541] LastFolder</code>).</li>
+        </ul>
+
+        <h4><code>.D64</code> vs <code>.G64</code></h4>
+        <ul>
+          <li><strong><code>.D64</code>:</strong> Works immediately using the built-in Virtual 1541 (device 8), and also mounts into the hardware 1541 engine when <code>1541.ROM</code> is available.</li>
+          <li><strong><code>.G64</code>:</strong> Requires a 16 KB <code>1541.ROM</code> (or <code>DOS1541.ROM</code>) in the <code>ROMS/</code> folder for true 1541 hardware emulation.</li>
+        </ul>
+
+        <h4>Common C64 Disk Commands</h4>
+        <p>Once a disk is attached, type these on the C64 screen:</p>
+        <pre><code>LOAD"$",8
+LIST
+LOAD"PROGRAMNAME",8,1
+RUN</code></pre>
+        <p>To load the first program on a disk:</p>
+        <pre><code>LOAD"*",8,1
+RUN</code></pre>
+        <p>To eject the disk, choose <strong>Eject Disk</strong> from the context menu or <strong>Drive &rarr; Eject Disk</strong>.</p>
+
+        <h3 id="prg-t64">PRG &amp; T64 Programs</h3>
+        <p>Choose <strong>Right-click &rarr; Load PRG / T64...</strong> (or <strong>Drive &rarr; Load PRG / T64...</strong>).</p>
+        <ul>
+          <li>Loads the <code>.prg</code> or first entry of a <code>.t64</code> directly into C64 memory.</li>
+          <li>If the load address is <code>$0801</code> (standard BASIC start address), <code>mp64</code> automatically types <code>RUN</code> and presses <kbd>Return</kbd>.</li>
+        </ul>
+
+        <h3 id="cartridges">Cartridges (<code>.CRT</code>, <code>.BIN</code>)</h3>
+        <p>Choose <strong>Right-click &rarr; Cartridge &rarr; Attach Cartridge (.CRT/.BIN)...</strong> (or <strong>Drive &rarr; Attach Cartridge...</strong>).</p>
+        <ul>
+          <li>Automatically performs a <strong>Cold Reset</strong> so the cartridge boots immediately.</li>
+          <li>Choose <strong>Detach Cartridge</strong> to remove it and cold-reset back to BASIC.</li>
+        </ul>
+
+        <h4>Supported Cartridge Types</h4>
+        <ul>
+          <li><strong>Standard 8K / 16K / Ultimax</strong> (Type <code>0</code>, plus raw 8K/16K <code>.BIN</code> images)</li>
+          <li><strong>Action Replay</strong> (Type <code>1</code>)</li>
+          <li><strong>Final Cartridge III</strong> (Type <code>3</code>)</li>
+          <li><strong>Simons' BASIC</strong> (Type <code>4</code>)</li>
+          <li><strong>Ocean Type 1</strong> (Type <code>5</code>)</li>
+          <li><strong>Fun Play / Power Play</strong> (Type <code>7</code>)</li>
+          <li><strong>Super Games</strong> (Type <code>8</code>)</li>
+          <li><strong>Epyx FastLoad</strong> (Type <code>10</code>)</li>
+          <li><strong>C64 Game System</strong> (Type <code>15</code>)</li>
+          <li><strong>Magic Desk</strong> (Type <code>19</code>)</li>
+          <li><strong>EasyFlash</strong> (Type <code>32</code>)</li>
+        </ul>
+
+        <h3 id="datasette">Datasette Tape (<code>.TAP</code>)</h3>
+        <p>Choose <strong>Right-click &rarr; Datasette (Tape) &rarr; Attach Tape (.TAP)...</strong> (or <strong>Drive &rarr; Attach Tape...</strong>).</p>
+        <ul>
+          <li>Attaching a <code>.tap</code> image automatically presses <strong>Play</strong>.</li>
+          <li>On the C64 screen, type <code>LOAD</code> and press <kbd>Return</kbd> to begin loading from tape.</li>
+          <li>Toggle <strong>Datasette Play</strong> from the menu to pause or resume tape playback.</li>
+          <li>Choose <strong>Detach Tape</strong> when finished.</li>
+        </ul>
+      </section>
+
+      <section id="controllers">
+        <h2>5. Controllers (Joystick &amp; Paddle Setup)</h2>
+        <p>Open <strong>Right-click &rarr; Controllers Setup...</strong> (or <strong>Controllers &rarr; Setup...</strong> in the Debug Window).</p>
+
+        <h3>Options</h3>
+        <ul>
+          <li><strong>Port:</strong> Select <strong>Port 1 (Joy 0)</strong> or <strong>Port 2 (Joy 1)</strong>. <em>(Most C64 games use Port 2, while some use Port 1.)</em></li>
+          <li><strong>Mode:</strong> Choose <strong>Joystick</strong> or <strong>Paddles</strong>.</li>
+          <li>
+            <strong>Window Controllers:</strong> Select from:
+            <ul>
+              <li><strong>None</strong></li>
+              <li><strong>Keyboard</strong></li>
+              <li><strong>XInput</strong> (Xbox-compatible controllers)</li>
+              <li><strong>Sony HID</strong> (native DualSense &amp; DualShock 4 over <strong>USB</strong> and <strong>Bluetooth</strong>, with LED/lightbar feedback)</li>
+              <li><strong>WinMM</strong> (legacy Windows joysticks and gamepads)</li>
+            </ul>
+          </li>
+        </ul>
+
+        <h3>Default Bindings</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Input</th>
+                <th>Keyboard (Port 1)</th>
+                <th>Keyboard (Port 2)</th>
+                <th>XInput</th>
+                <th>Sony HID (DS4/DualSense)</th>
+                <th>WinMM</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Top</strong></td>
+                <td><kbd>Up Arrow</kbd></td>
+                <td><kbd>Numpad 8</kbd></td>
+                <td>D-Pad Up</td>
+                <td>Left Stick Up (Axis 1 &minus;)</td>
+                <td>Axis 1 &minus;</td>
+              </tr>
+              <tr>
+                <td><strong>Bottom</strong></td>
+                <td><kbd>Down Arrow</kbd></td>
+                <td><kbd>Numpad 2</kbd></td>
+                <td>D-Pad Down</td>
+                <td>Left Stick Down (Axis 1 +)</td>
+                <td>Axis 1 +</td>
+              </tr>
+              <tr>
+                <td><strong>Left</strong></td>
+                <td><kbd>Left Arrow</kbd></td>
+                <td><kbd>Numpad 4</kbd></td>
+                <td>D-Pad Left</td>
+                <td>Left Stick Left (Axis 0 &minus;)</td>
+                <td>Axis 0 &minus;</td>
+              </tr>
+              <tr>
+                <td><strong>Right</strong></td>
+                <td><kbd>Right Arrow</kbd></td>
+                <td><kbd>Numpad 6</kbd></td>
+                <td>D-Pad Right</td>
+                <td>Left Stick Right (Axis 0 +)</td>
+                <td>Axis 0 +</td>
+              </tr>
+              <tr>
+                <td><strong>Fire 1</strong></td>
+                <td><kbd>Right Ctrl</kbd></td>
+                <td><kbd>Numpad 0</kbd></td>
+                <td><code>A</code></td>
+                <td>Cross (<code>X</code>)</td>
+                <td>Button 0</td>
+              </tr>
+              <tr>
+                <td><strong>Fire 2</strong></td>
+                <td><em>Unassigned</em></td>
+                <td><em>Unassigned</em></td>
+                <td><code>B</code></td>
+                <td>Circle (<code>O</code>)</td>
+                <td>Button 1</td>
+              </tr>
+              <tr>
+                <td><strong>Fire 3</strong></td>
+                <td><em>Unassigned</em></td>
+                <td><em>Unassigned</em></td>
+                <td><code>X</code></td>
+                <td>Square</td>
+                <td>Button 2</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Remapping Controls</h3>
+        <ol>
+          <li>Click any binding box (<code>TOP</code>, <code>BOTTOM</code>, <code>LEFT</code>, <code>RIGHT</code>, <code>FIRE 1</code>, <code>FIRE 2</code>, <code>FIRE 3</code>) &mdash; it turns <strong>yellow</strong> while listening for input.</li>
+          <li>Press the key, button, stick direction, trigger, or D-Pad/POV direction you want to assign.</li>
+          <li>Press <kbd>Delete</kbd> or <kbd>Backspace</kbd> to clear a binding, or <kbd>Esc</kbd> to cancel capture.</li>
+          <li>Hover over any box to see a tooltip describing the full binding.</li>
+          <li>Click <strong><code>Okay</code></strong> to apply and save your settings to <code>controllers.ini</code> (or <strong><code>Cancel</code></strong> to discard changes).</li>
+        </ol>
+      </section>
+
+      <section id="settings">
+        <h2>6. Video, Audio &amp; Theme Settings</h2>
+
+        <h3>Video Standard</h3>
+        <p>Switch via <strong>Video Standard</strong> (context menu) or <strong>Emulate</strong> (Debug menu):</p>
+        <ul>
+          <li><strong>PAL (50 Hz)</strong> <em>(default)</em> &mdash; 312 lines &times; 63 cycles @ 985,248 Hz</li>
+          <li><strong>NTSC (60 Hz)</strong> &mdash; 263 lines &times; 65 cycles @ 1,022,727 Hz</li>
+        </ul>
+
+        <h3>Audio (SID)</h3>
+        <p>Switch via <strong>Audio (SID)</strong> (context menu) or <strong>Emulate</strong> (Debug menu):</p>
+        <ul>
+          <li><strong>MOS 6581</strong> <em>(default)</em> &mdash; Original C64 SID model</li>
+          <li><strong>MOS 8580</strong> &mdash; Later C64C SID revision</li>
+          <li><strong>Mute Audio</strong> &mdash; Toggles audio output on/off</li>
+        </ul>
+
+        <h3>Light / Dark Theme</h3>
+        <p>Switch via <strong>Theme</strong> (context menu) or <strong>Windows &rarr; Theme</strong> (Debug menu):</p>
+        <ul>
+          <li><strong>Auto (System)</strong> <em>(default)</em> &mdash; Automatically follows your Windows light/dark app mode and updates live when Windows switches themes</li>
+          <li><strong>Light</strong> &mdash; Forces light theme across all <code>mp64</code> dialogs and title bars</li>
+          <li><strong>Dark</strong> &mdash; Forces dark theme across all <code>mp64</code> dialogs, title bars, menus, and controls</li>
+        </ul>
+        <p>Your theme preference is saved in <code>mp64.ini</code> (<code>[UI] Theme</code>).</p>
+      </section>
+
+      <section id="save-states">
+        <h2>7. Save States &amp; Quick Save</h2>
+        <p>Save states capture the complete machine state (CPU registers, 64 KB RAM, I/O, VIC-II, SID, video standard, CIAs, cartridge state, and Virtual 1541 state) in <code>.m64s</code> files (<code>MP64ST01</code> format).</p>
+        <ul>
+          <li><strong>Save State...</strong>: Saves the current emulator state to any <code>.m64s</code> file you choose.</li>
+          <li><strong>Load State...</strong>: Loads and restores a previously saved <code>.m64s</code> file (automatically loads ROMs if needed).</li>
+          <li><strong>Quick Save (<kbd>F9</kbd>)</strong>: Instantly saves to <code>quicksave.m64s</code> beside <code>mp64.exe</code>.</li>
+          <li><strong>Quick Load (<kbd>F10</kbd>)</strong>: Instantly restores <code>quicksave.m64s</code> (enabled once a quick save file exists).</li>
+        </ul>
+      </section>
+
+      <section id="debug-tools">
+        <h2>8. Debug &amp; Developer Tools</h2>
+        <p>Press <kbd>F12</kbd> (or choose <strong>Debug Window (F12)</strong> from the context menu) to open the Debug Window. Closing it hides it and returns focus to the C64 screen.</p>
+
+        <h3>Debug Window Controls</h3>
+        <ul>
+          <li><strong>Execution:</strong> <code>Emulate</code>, <code>Stop</code>, <code>Step</code>, <code>Resume</code>, <code>Cold Reset</code>, <code>Warm Reset</code></li>
+          <li><strong>IRQ Controls:</strong> <code>IRQ</code> (trigger manual IRQ), <code>Break on IRQ</code> checkbox</li>
+          <li><strong>Register Status Bar:</strong> Displays live <code>PC</code>, <code>A</code>, <code>X</code>, <code>Y</code>, <code>SP</code>, and processor status flags</li>
+          <li><strong>Disassemble:</strong> Enter a hex address (e.g., <code>E000</code>) and click <strong>Disassemble</strong> (when paused)</li>
+          <li><strong>Dump Stack:</strong> Prints the current 6502 stack (<code>$0100&ndash;$01FF</code>)</li>
+          <li><strong>Memory Dump:</strong> Enter a hex start address (e.g., <code>200</code>) and click <strong>Memory</strong></li>
+          <li><strong>POKE:</strong> Enter a hex address (e.g., <code>BFF0</code>) and hex value (e.g., <code>43</code>) and click <strong>POKE</strong></li>
+          <li><strong>Tests:</strong> Loads the configured CPU test routine</li>
+          <li><strong>Clear / Clear Registers:</strong> Clears output text or resets register display</li>
+          <li><strong>Notes Panel:</strong> Editable scratchpad pane for debugging notes</li>
+        </ul>
+
+        <h3>Auxiliary Debug Windows</h3>
+        <p>Open from <strong>Windows</strong> in the Debug Window menu bar:</p>
+        <ul>
+          <li><strong>Disassembly Window:</strong> Displays disassembly output with <strong>Clear</strong> and <strong>Save</strong> (exports to <code>disam.txt</code>).</li>
+          <li><strong>CIA Debug Log:</strong> Shows live CIA1/CIA2 event logs (including <code>RESTORE</code> NMIs) with a <strong>Clear</strong> button.</li>
+        </ul>
+      </section>
+
+      <section id="config-files">
+        <h2>9. Configuration &amp; Data Files</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>File</th>
+                <th>Location</th>
+                <th>Purpose</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>mp64.ini</code></td>
+                <td>Beside <code>mp64.exe</code></td>
+                <td>Stores UI theme (<code>[UI] Theme</code>) and last disk browser folder (<code>[Disk1541] LastFolder</code>)</td>
+              </tr>
+              <tr>
+                <td><code>controllers.ini</code></td>
+                <td>Beside <code>mp64.exe</code></td>
+                <td>Stores Port 1 and Port 2 controller device selections and custom bindings</td>
+              </tr>
+              <tr>
+                <td><code>quicksave.m64s</code></td>
+                <td>Beside <code>mp64.exe</code></td>
+                <td>Quick Save state written by <kbd>F9</kbd> and loaded by <kbd>F10</kbd></td>
+              </tr>
+              <tr>
+                <td><code>disam.txt</code></td>
+                <td>Current working directory</td>
+                <td>Exported disassembly text from the Disassembly window <strong>Save</strong> button</td>
+              </tr>
+              <tr>
+                <td><code>ROMS\</code></td>
+                <td>Executable or parent directory</td>
+                <td>C64 ROMs (<code>CHAR.ROM</code>, <code>KERNAL.ROM</code>, <code>BASIC.ROM</code>) and optional <code>1541.ROM</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="building">
+        <h2>10. Building from Source &amp; Running Tests</h2>
+
+        <h3>Requirements</h3>
+        <ul>
+          <li>Visual Studio 2026 (v145 / MSVC C++NEXT) with C++ desktop workload</li>
+          <li>CMake 3.25+ (included with Visual Studio)</li>
+        </ul>
+
+        <h3>Build with CMake</h3>
+        <pre><code>cmake --preset vs2026-x64
+cmake --build build --config Release</code></pre>
+        <p>Alternatively, open <code>mp64.sln</code> in Visual Studio and build the <strong>Release | x64</strong> configuration.</p>
+
+        <h3>Build Outputs</h3>
+        <ul>
+          <li><code>build\Release\mp64.exe</code> &mdash; Main emulator executable</li>
+          <li><code>build\Release\mp64_tests.exe</code> &mdash; Headless verification test suite</li>
+        </ul>
+
+        <h3>Run the Test Suite</h3>
+        <pre><code>.\build\Release\mp64_tests.exe</code></pre>
+        <p>The test suite verifies ROM loading, C64 boot to <code>READY.</code>, keyboard matrix typing and BASIC evaluation, SID register/model switching, Datasette PRG loading, cartridge state, Virtual/True 1541 resets, 6502 functional test execution, DualSense/DualShock 4 HID report parsing &amp; CRC-32 output reports, and save-state round-tripping.</p>
+      </section>
+
+      <section id="troubleshooting">
+        <h2>11. Troubleshooting</h2>
+        <ul>
+          <li><strong>Blank/error on boot (&ldquo;ROM not found&rdquo;):</strong> Confirm <code>CHAR.ROM</code>, <code>KERNAL.ROM</code>, and <code>BASIC.ROM</code> are located in a <code>ROMS/</code> folder next to <code>mp64.exe</code> (or in one of its parent directories).</li>
+          <li><strong><code>.G64</code> disk image fails to mount:</strong> <code>.G64</code> requires a 16 KB <code>1541.ROM</code> (or <code>DOS1541.ROM</code>) inside <code>ROMS/</code>. Use <code>.D64</code> if you don't have a 1541 ROM.</li>
+          <li><strong>Typing doesn't work for arrow keys or certain keys:</strong> Check <strong>Controllers Setup...</strong> &mdash; keys assigned to a C64 controller port override keyboard input to the C64.</li>
+          <li><strong>No sound:</strong> Check <strong>Audio (SID) &rarr; Mute Audio</strong> in the context menu or Debug menu, and verify your Windows output device.</li>
+          <li><strong>Attach Disk window shows no <code>.D64</code>/<code>.G64</code> files:</strong> Check the current path shown in the top bar, navigate using <code>Up</code> / <code>Folder...</code>, or enable <strong><code>Show all files</code></strong> to see what's in the directory.</li>
+          <li><strong>DualSense / DualShock 4 lags or shows duplicate entries:</strong> <code>mp64</code> automatically uses its native Sony HID backend for connected DualSense/DualShock 4 controllers over USB and Bluetooth and hides duplicate WinMM entries. Re-open <strong>Controllers Setup...</strong> and select the Sony HID entry if migrating from an older config.</li>
+        </ul>
+      </section>
+
+      <section id="license">
+        <h2>12. License &amp; Attribution</h2>
+        <p><strong>mp64</strong> is licensed under the <strong>PeggSoft Permissive Attribution License</strong>.</p>
+        <ul>
+          <li><strong>Copyright (c) 2026 D. Matthew Pegg, PeggSoft</strong></li>
+          <li><strong>Repository:</strong> <a href="https://github.com/LuckyElba/mp64" target="_blank" rel="noopener noreferrer">https://github.com/LuckyElba/mp64</a></li>
+        </ul>
+        <p>See the license file in the repository root for full terms and conditions.</p>
+      </section>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    mp64 User Manual &middot; Copyright &copy; 2026 D. Matthew Pegg, PeggSoft
+  </footer>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var buttons = document.querySelectorAll('[data-set-theme]');
+      var storageKey = 'mp64-manual-theme';
+
+      function applyTheme(mode) {
+        if (mode !== 'light' && mode !== 'dark') {
+          mode = 'auto';
+        }
+        root.setAttribute('data-theme', mode);
+        for (var i = 0; i < buttons.length; i++) {
+          var btn = buttons[i];
+          btn.setAttribute('aria-pressed', btn.getAttribute('data-set-theme') === mode ? 'true' : 'false');
+        }
+      }
+
+      var saved = 'auto';
+      try {
+        saved = localStorage.getItem(storageKey) || 'auto';
+      } catch (e) {}
+      applyTheme(saved);
+
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].addEventListener('click', function () {
+          var mode = this.getAttribute('data-set-theme');
+          applyTheme(mode);
+          try {
+            localStorage.setItem(storageKey, mode);
+          } catch (e) {}
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

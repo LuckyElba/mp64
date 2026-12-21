@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Emulation">
+      <UniqueIdentifier>{A1000001-0000-4000-8000-000000000001}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="UI">
+      <UniqueIdentifier>{A1000002-0000-4000-8000-000000000002}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Resources">
+      <UniqueIdentifier>{A1000003-0000-4000-8000-000000000003}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\Cartridge.cpp"><Filter>Emulation</Filter></ClCompile>
+    <ClCompile Include="src\CIAThread.cpp"><Filter>Emulation</Filter></ClCompile>
+    <ClCompile Include="src\Datasette.cpp"><Filter>Emulation</Filter></ClCompile>
+    <ClCompile Include="src\Drive1541Hw.cpp"><Filter>Emulation</Filter></ClCompile>
+    <ClCompile Include="src\m6502Emulator.cpp"><Filter>Emulation</Filter></ClCompile>
+    <ClCompile Include="src\SaveState.cpp"><Filter>Emulation</Filter></ClCompile>
+    <ClCompile Include="src\Sid6581.cpp"><Filter>Emulation</Filter></ClCompile>
+    <ClCompile Include="src\VicII.cpp"><Filter>Emulation</Filter></ClCompile>
+    <ClCompile Include="src\AppHost.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="src\Controllers.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="src\SonyHidController.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="src\DisassembleOutput.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="src\Diskdrive1541.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="src\frmCIADebug.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="src\m64Screen.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="src\main.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="src\mp64Start.cpp"><Filter>UI</Filter></ClCompile>
+    <ClCompile Include="src\OutputForm.cpp"><Filter>UI</Filter></ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\Cartridge.h"><Filter>Emulation</Filter></ClInclude>
+    <ClInclude Include="src\CIAThread.h"><Filter>Emulation</Filter></ClInclude>
+    <ClInclude Include="src\Datasette.h"><Filter>Emulation</Filter></ClInclude>
+    <ClInclude Include="src\Drive1541Hw.h"><Filter>Emulation</Filter></ClInclude>
+    <ClInclude Include="src\m6502Emulator.h"><Filter>Emulation</Filter></ClInclude>
+    <ClInclude Include="src\SaveState.h"><Filter>Emulation</Filter></ClInclude>
+    <ClInclude Include="src\Sid6581.h"><Filter>Emulation</Filter></ClInclude>
+    <ClInclude Include="src\VicII.h"><Filter>Emulation</Filter></ClInclude>
+    <ClInclude Include="src\AppHost.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="src\Controllers.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="src\SonyHidController.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="src\DisassembleOutput.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="src\Diskdrive1541.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="src\frmCIADebug.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="src\m64Screen.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="src\main.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="src\OutputForm.h"><Filter>UI</Filter></ClInclude>
+    <ClInclude Include="res\resource.h"><Filter>Resources</Filter></ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="res\mp64.rc"><Filter>Resources</Filter></ResourceCompile>
+    <Image Include="res\mp64.ico"><Filter>Resources</Filter></Image>
+    <Manifest Include="res\mp64.manifest"><Filter>Resources</Filter></Manifest>
+  </ItemGroup>
+</Project>

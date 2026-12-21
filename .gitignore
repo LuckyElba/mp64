@@ -1,0 +1,15 @@
+build/
+x64/
+.vs/
+*.user
+*.pdb
+*.obj
+*.ilk
+*.exe
+*.log
+disam.txt
+controllers.ini
+mp64.ini
+*.m64s
+ROMS/*.ROM
+ROMS/*.rom
