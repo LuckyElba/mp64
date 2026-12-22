@@ -22,6 +22,8 @@
 class Virtual1541;
 class True1541;
 
+//    Data Structure C64Key
+//    Purpose: Represents a single queued C64 keyboard matrix coordinate (column, row, shift flag, and ASCII character)
 struct C64Key
 {
 	unsigned char col;
@@ -42,6 +44,8 @@ bool HandleC64KeyDown(WORD vk, bool shiftDown);
 bool HandleC64KeyUp(WORD vk);
 void ReleaseAllC64Keys();
 
+//    Data Structure CIAReqOp
+//    Purpose: Identifies the pending register request operation for MOS6526 worker-thread dispatch
 enum class CIAReqOp : unsigned char
 {
 	None = 0,
@@ -49,6 +53,8 @@ enum class CIAReqOp : unsigned char
 	Write = 2
 };
 
+//    Data Structure MOS6526
+//    Purpose: Base class emulating a MOS 6526 CIA chip (ports A/B, DDR, timers A/B, TOD clock/alarm, serial shift register, ICR, and state save/load)
 class MOS6526
 {
 private:
@@ -167,6 +173,8 @@ public:
 	virtual bool LoadState(const uint8_t *data, size_t size);
 };
 
+//    Data Structure CIA1
+//    Purpose: Emulates C64 CIA1 ($DC00-$DC0F) handling the keyboard matrix, joystick ports 1/2, light pen trigger, and IRQ line
 class CIA1 : public MOS6526
 {
 private:
@@ -203,6 +211,8 @@ public:
 	void SetJoystickPort2(unsigned char mask);
 };
 
+//    Data Structure CIA2
+//    Purpose: Emulates C64 CIA2 ($DD00-$DD0F) handling VIC-II bank selection, IEC serial bus, RS-232/user port, and NMI generation
 class CIA2 : public MOS6526
 {
 private:
@@ -248,6 +258,8 @@ public:
 	virtual void SaveState(std::vector<uint8_t> &out) const override;
 	virtual bool LoadState(const uint8_t *data, size_t size) override;
 };
+//    Data Structure KI
+//    Purpose: Legacy key-to-matrix mapping entry pairing a key byte with its C64 matrix row and column
 struct KI {
     unsigned char key;
     unsigned char row;

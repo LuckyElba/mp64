@@ -9,12 +9,16 @@
 
 struct SidAudioRing;
 
+//    Data Structure SidModel
+//    Purpose: Selects between MOS 6581 and MOS 8580 SID filter and DC bias characteristics
 enum class SidModel : unsigned char
 {
 	MOS6581 = 0,
 	MOS8580 = 1
 };
 
+//    Data Structure mSid6581
+//    Purpose: Emulates the 3-voice MOS 6581/8580 SID synthesizer, state-variable filter, ADSR envelopes, and WinMM PCM audio ring
 class mSid6581
 {
 public:
@@ -46,6 +50,8 @@ public:
 	bool LoadState(const uint8_t *data, size_t size);
 
 private:
+	//    Data Structure EnvState
+	//    Purpose: Tracks the active ADSR envelope phase for a SID voice
 	enum EnvState
 	{
 		EnvAttack = 0,
@@ -53,6 +59,8 @@ private:
 		EnvRelease
 	};
 
+	//    Data Structure SidVoice
+	//    Purpose: Holds oscillator, pulse width, noise LFSR, waveform, and ADSR envelope state for one SID voice
 	struct SidVoice
 	{
 		unsigned short Freq;

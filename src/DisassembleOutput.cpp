@@ -20,6 +20,9 @@ DisassembleWindow::~DisassembleWindow()
 	}
 }
 
+//    Function DisassembleWindow::OnCreateToolbar
+//    Function Purpose: Creates the Clear and Save buttons along the top toolbar strip
+//    Function Inputs: hwnd - parent DisassembleWindow HWND
 void DisassembleWindow::OnCreateToolbar(HWND hwnd)
 {
 	FBtnClear = ::CreateWindowExW(0, L"BUTTON", L"Clear",
@@ -36,6 +39,9 @@ void DisassembleWindow::OnCreateToolbar(HWND hwnd)
 	::SendMessageW(FBtnSave, WM_SETFONT, reinterpret_cast<WPARAM>(FUiFont), TRUE);
 }
 
+//    Function DisassembleWindow::OnLayoutToolbar
+//    Function Purpose: Repositions the Clear and Save buttons using DPI-scaled coordinates
+//    Function Inputs: dpi - current monitor DPI
 void DisassembleWindow::OnLayoutToolbar(int, int dpi)
 {
 	if (FBtnClear != nullptr)
@@ -50,6 +56,9 @@ void DisassembleWindow::OnLayoutToolbar(int, int dpi)
 	}
 }
 
+//    Function DisassembleWindow::OnToolbarCommand
+//    Function Purpose: Handles Clear and Save toolbar button clicks (saving disassembly to disam.txt)
+//    Function Inputs: id - clicked button control ID
 void DisassembleWindow::OnToolbarCommand(WORD id)
 {
 	if (id == IDC_OUT_CLEAR)

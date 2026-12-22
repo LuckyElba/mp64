@@ -12,6 +12,8 @@
 #include <windows.h>
 #include <string>
 //---------------------------------------------------------------------------
+//    Data Structure OutputWindow
+//    Purpose: Reusable Win32 read-only monospace log window with optional toolbar, theming, and file export
 class OutputWindow
 {
 protected:

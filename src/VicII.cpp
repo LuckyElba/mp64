@@ -11,6 +11,11 @@ mVic2 *Vic2 = nullptr;
 
 namespace
 {
+//    Function GetVicBankBase
+//    Function Purpose: Resolves the active 16KB VIC-II memory bank base address from CIA2 port A
+//    Function Inputs: emu - pointer to the active emulator instance
+//    Function Output: 16-bit base address of the selected VIC bank ($0000, $4000, $8000, or $C000)
+//    Error handling: Falls back to reading CIA2 port A/DDR directly from ioMem when cia2 is null
 inline unsigned short GetVicBankBase(const mEmulator *emu)
 {
 	if (cia2 != nullptr)
@@ -22,6 +27,10 @@ inline unsigned short GetVicBankBase(const mEmulator *emu)
 	return static_cast<unsigned short>((3u - portA) * 0x4000u);
 }
 
+//    Function ReadVicByte
+//    Function Purpose: Reads a byte from the VIC-II address space, handling Ultimax ROMH and character ROM shadows, and updates LastBusByte
+//    Function Inputs: emu - active emulator instance; vicBankBase - current 16KB VIC bank base; bankOffset - offset within the 16KB bank
+//    Function Output: Byte fetched onto the VIC-II data bus
 inline unsigned char ReadVicByte(mEmulator *emu, unsigned short vicBankBase, unsigned short bankOffset)
 {
 	const unsigned short off = static_cast<unsigned short>(bankOffset & 0x3FFFu);
@@ -49,11 +58,19 @@ inline unsigned char ReadVicByte(mEmulator *emu, unsigned short vicBankBase, uns
 	return val;
 }
 
+//    Function GetFirstCycleX
+//    Function Purpose: Computes the starting VIC-II X coordinate for cycle 1 of a raster line
+//    Function Inputs: cyclesPerLine - number of PHI2 cycles per raster line (63 PAL or 65 NTSC)
+//    Function Output: Starting pixel X coordinate for cycle 1
 inline int GetFirstCycleX(int cyclesPerLine)
 {
 	return cyclesPerLine * 8 - 100;
 }
 
+//    Function GetSpritePCycle
+//    Function Purpose: Returns the raster cycle on which the given sprite performs its pointer (p) fetch
+//    Function Inputs: sprite - sprite index (0-7); cyclesPerLine - cycles per raster line (PAL/NTSC variant)
+//    Function Output: 1-based cycle number for the sprite pointer fetch
 inline int GetSpritePCycle(int sprite, int cyclesPerLine)
 {
 	static constexpr int kPalPCycles[8]    = { 58, 60, 62, 1, 3, 5, 7, 9 };
@@ -70,11 +87,19 @@ inline int GetSpritePCycle(int sprite, int cyclesPerLine)
 	return kPalPCycles[sprite];
 }
 
+//    Function GetSpriteS2Cycle
+//    Function Purpose: Returns the raster cycle immediately following the sprite pointer fetch for s1/s2 DMA reads
+//    Function Inputs: sprite - sprite index (0-7); cyclesPerLine - cycles per raster line
+//    Function Output: 1-based cycle number for the sprite s1/s2 fetch
 inline int GetSpriteS2Cycle(int sprite, int cyclesPerLine)
 {
 	return (GetSpritePCycle(sprite, cyclesPerLine) % cyclesPerLine) + 1;
 }
 
+//    Function IsCycleInSpriteBaWindow
+//    Function Purpose: Determines whether a raster cycle falls within the BA-low bus-stealing window of a sprite
+//    Function Inputs: cyc - current 1-based cycle; sprite - sprite index (0-7); cyclesPerLine - cycles per raster line
+//    Function Output: true if cyc lies within [-3, +1] cycles around the sprite pointer fetch (wrapped across line end)
 inline bool IsCycleInSpriteBaWindow(int cyc, int sprite, int cyclesPerLine)
 {
 	const int p = GetSpritePCycle(sprite, cyclesPerLine);
@@ -90,6 +115,10 @@ inline bool IsCycleInSpriteBaWindow(int cyc, int sprite, int cyclesPerLine)
 	return diff >= -3 && diff <= 1;
 }
 
+//    Function IsBadlineConditionLive
+//    Function Purpose: Evaluates whether the VIC-II badline condition currently holds for the active raster line and YSCROLL
+//    Function Inputs: emu - active emulator instance
+//    Function Output: true when the current line triggers badline DMA fetching
 inline bool IsBadlineConditionLive(const mEmulator *emu)
 {
 	const int raster = static_cast<int>(emu->VicRasterLine);
@@ -102,6 +131,10 @@ inline bool IsBadlineConditionLive(const mEmulator *emu)
 	       ((raster & 7) == static_cast<int>(cr1 & VIC_CR1_YSCROLL_MASK));
 }
 
+//    Function ShiftGfxPixel
+//    Function Purpose: Advances the graphics shift register by one pixel and decodes its color and foreground hit flag for all VIC-II display modes
+//    Function Inputs: st - mutable VIC internal state; cr1/cr2 - VIC control registers $D011/$D016; palette - 16-entry ARGB palette; bgColors - 4 resolved background colors
+//    Function Output: outColor - resolved pixel ARGB color; outFg - 1 if foreground pixel for sprite collision/priority, 0 otherwise
 inline void ShiftGfxPixel(mVicState &st, unsigned char cr1, unsigned char cr2,
 	const unsigned int palette[16], const unsigned int bgColors[4],
 	unsigned int &outColor, unsigned char &outFg)
@@ -179,6 +212,10 @@ inline void ShiftGfxPixel(mVicState &st, unsigned char cr1, unsigned char cr2,
 }
 } // namespace
 
+//    Function VicResetInternalState
+//    Function Purpose: Resets all internal VIC-II pipeline counters, border flip-flops, sprite expansion toggles, and cycle accumulator to power-on defaults
+//    Function Inputs: emu - emulator instance whose VIC state is reset
+//    Error handling: Returns immediately if emu is null
 void VicResetInternalState(mEmulator *emu)
 {
 	if (emu == nullptr)
@@ -198,6 +235,10 @@ void VicResetInternalState(mEmulator *emu)
 	emu->VicCycleAccum = 0;
 }
 
+//    Function VicNotifyLightPenPin
+//    Function Purpose: Detects a falling edge on the light pen input pin, latches the current X/Y position into $D013/$D014, and raises a light pen IRQ
+//    Function Inputs: emu - active emulator instance; pinLow - current active-low state of the light pen line
+//    Error handling: Returns immediately if emu is null; falls back to PAL cyclesPerLine if VicCyclesPerLine is non-positive
 void VicNotifyLightPenPin(mEmulator *emu, bool pinLow)
 {
 	if (emu == nullptr)
@@ -219,6 +260,10 @@ void VicNotifyLightPenPin(mEmulator *emu, bool pinLow)
 	st.PrevLightPenLow = pinLow;
 }
 
+//    Function VicOnWriteCR1
+//    Function Purpose: Updates badline enable, DisplayState, and BA-low tracking when the CPU writes to VIC control register 1 ($D011)
+//    Function Inputs: emu - active emulator instance; val - value written to $D011
+//    Error handling: Returns immediately if emu is null
 void VicOnWriteCR1(mEmulator *emu, unsigned char val)
 {
 	if (emu == nullptr)
@@ -244,6 +289,10 @@ void VicOnWriteCR1(mEmulator *emu, unsigned char val)
 	}
 }
 
+//    Function VicOnWriteSpriteExpandY
+//    Function Purpose: Resets the Y-expansion flip-flop for any sprite whose expansion bit is cleared in $D017
+//    Function Inputs: emu - active emulator instance; val - value written to $D017
+//    Error handling: Returns immediately if emu is null
 void VicOnWriteSpriteExpandY(mEmulator *emu, unsigned char val)
 {
 	if (emu == nullptr)
@@ -259,6 +308,11 @@ void VicOnWriteSpriteExpandY(mEmulator *emu, unsigned char val)
 	}
 }
 
+//    Function VicIsStealingCycle
+//    Function Purpose: Checks whether the VIC-II is pulling BA low to steal the current PHI2 cycle for badline or sprite DMA
+//    Function Inputs: emu - active emulator instance
+//    Function Output: true if the VIC-II needs the bus on the current cycle
+//    Error handling: Returns false if emu is null; falls back to PAL cyclesPerLine if VicCyclesPerLine is non-positive
 bool VicIsStealingCycle(const mEmulator *emu)
 {
 	if (emu == nullptr)
@@ -293,11 +347,19 @@ bool VicIsStealingCycle(const mEmulator *emu)
 	return false;
 }
 
+//    Function VicIsStallingWrite
+//    Function Purpose: Reports whether a CPU write cycle must stall because BA has been low for at least 3 consecutive cycles (AEC low)
+//    Function Inputs: emu - active emulator instance
+//    Function Output: true if CPU write access is currently stalled by VIC-II DMA
 bool VicIsStallingWrite(const mEmulator *emu)
 {
 	return VicIsStealingCycle(emu) && (emu->VicState.BaLowCycles >= 3);
 }
 
+//    Function VicStepOneCycle
+//    Function Purpose: Advances the VIC-II by one PHI2 cycle: handles raster IRQ compares, DRAM refresh, c/g-accesses, sprite DMA, border logic, pixel shifting, collisions, and raster rollover
+//    Function Inputs: emu - active emulator instance
+//    Error handling: Returns immediately if emu is null; uses default PAL timings/fallback palette if video parameters or screen window are unavailable
 void VicStepOneCycle(mEmulator *emu)
 {
 	if (emu == nullptr)

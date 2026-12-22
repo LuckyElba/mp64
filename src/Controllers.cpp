@@ -26,6 +26,8 @@ namespace
 	typedef MMRESULT (WINAPI *PFN_joyGetPosEx)(UINT, LPJOYINFOEX);
 	typedef DWORD (WINAPI *PFN_XInputGetState)(DWORD, XINPUT_STATE *);
 
+	//    Data Structure ControllerApi
+	//    Purpose: Holds dynamically loaded WinMM joystick and XInput DLL handles and entry point pointers
 	struct ControllerApi
 	{
 		bool initialized;
@@ -43,6 +45,8 @@ namespace
 	JOYCAPSW gCachedWinMMCaps[16] = {};
 	bool gCachedWinMMCapsValid[16] = {};
 
+	//    Function EnsureControllerApiLoaded
+	//    Function Purpose: Starts SonyHidManager and lazily loads winmm.dll and XInput DLL entry points once
 	void EnsureControllerApiLoaded()
 	{
 		SonyHidManager::Instance().EnsureStarted();
@@ -80,6 +84,11 @@ namespace
 		}
 	}
 
+	//    Function QueryXInputState
+	//    Function Purpose: Polls the current state of an XInput controller (indices 0..3)
+	//    Function Inputs: userIndex - XInput player index (0..3)
+	//    Function Output: state - populated XINPUT_STATE on success; returns true if connected
+	//    Error handling: Returns false if XInput is unavailable or userIndex is out of range
 	bool QueryXInputState(int userIndex, XINPUT_STATE &state)
 	{
 		EnsureControllerApiLoaded();
@@ -91,6 +100,11 @@ namespace
 		return gApi.pXInputGetState(static_cast<DWORD>(userIndex), &state) == ERROR_SUCCESS;
 	}
 
+	//    Function QueryWinMMState
+	//    Function Purpose: Polls a WinMM joystick device via joyGetPosEx and invalidates cached caps on disconnect
+	//    Function Inputs: joyId - WinMM joystick index
+	//    Function Output: info - populated JOYINFOEX on success; returns true if connected
+	//    Error handling: Returns false if WinMM is unavailable, joyId < 0, or poll fails
 	bool QueryWinMMState(int joyId, JOYINFOEX &info)
 	{
 		EnsureControllerApiLoaded();
@@ -109,6 +123,11 @@ namespace
 		return ok;
 	}
 
+	//    Function QueryWinMMCaps
+	//    Function Purpose: Retrieves (and caches) WinMM device capabilities (axis ranges, VID/PID, name)
+	//    Function Inputs: joyId - WinMM joystick index; forceRefresh - true to bypass cache
+	//    Function Output: caps - populated JOYCAPSW; returns true on success
+	//    Error handling: Clears cache entry and returns false on failure or missing API
 	bool QueryWinMMCaps(int joyId, JOYCAPSW &caps, bool forceRefresh = false)
 	{
 		EnsureControllerApiLoaded();
@@ -138,6 +157,10 @@ namespace
 		return false;
 	}
 
+	//    Function ReadRegOemName
+	//    Function Purpose: Looks up a joystick's friendly OEMName string under HKCU/HKLM DirectInput registry keys
+	//    Function Inputs: oemKey - VID/PID or driver registry subkey name
+	//    Function Output: Friendly OEM name string, or empty if not found
 	std::wstring ReadRegOemName(const std::wstring &oemKey)
 	{
 		const std::wstring regPath = L"System\\CurrentControlSet\\Control\\MediaProperties\\PrivateProperties\\Joystick\\OEM\\" + oemKey;
@@ -162,6 +185,10 @@ namespace
 		return {};
 	}
 
+	//    Function ReadWinMMFriendlyName
+	//    Function Purpose: Determines the best human-readable name for a WinMM joystick via registry OEM lookup, caps name, or fallback index
+	//    Function Inputs: joyId - WinMM joystick ID; caps - device capability record
+	//    Function Output: Friendly wide display name string
 	std::wstring ReadWinMMFriendlyName(int joyId, const JOYCAPSW &caps)
 	{
 		if (caps.wMid != 0 && caps.wPid != 0)
@@ -188,6 +215,10 @@ namespace
 		return L"Controller #" + std::to_wstring(joyId + 1);
 	}
 
+	//    Function NameLooksLikeSonyController
+	//    Function Purpose: Checks whether a controller name matches known Sony DualSense/DualShock/generic Windows HID labels
+	//    Function Inputs: name - device display name string
+	//    Function Output: true if the name indicates a likely Sony controller
 	bool NameLooksLikeSonyController(const std::wstring &name)
 	{
 		return name.find(L"Microsoft PC-joystick driver") != std::wstring::npos ||
@@ -196,6 +227,10 @@ namespace
 		       name.find(L"Wireless Controller") != std::wstring::npos;
 	}
 
+	//    Function ShouldRedirectWinMMToSonyHid
+	//    Function Purpose: Detects legacy WinMM mappings that refer to a Sony controller now managed by the native SonyHid backend
+	//    Function Inputs: map - port mapping entry to check
+	//    Function Output: outSonyIndex - target SonyHid device index; returns true if redirect should occur
 	bool ShouldRedirectWinMMToSonyHid(const C64PortMapping &map, int &outSonyIndex)
 	{
 		if (map.deviceType != ControllerDeviceType::WinMM)
@@ -221,6 +256,9 @@ namespace
 		return false;
 	}
 
+	//    Function PopulateDefaultBindings
+	//    Function Purpose: Fills all 7 control slots with sensible default bindings for the selected device type and port
+	//    Function Inputs: mapping - port mapping to populate; portIndex - C64 port index (0 or 1)
 	void PopulateDefaultBindings(C64PortMapping &mapping, int portIndex)
 	{
 		for (int i = 0; i < SlotCount; i++)
@@ -280,6 +318,8 @@ namespace
 		}
 	}
 
+	//    Function InitDefaultMappings
+	//    Function Purpose: Resets both C64 port mappings to Joystick mode with no device attached
 	void InitDefaultMappings()
 	{
 		for (int p = 0; p < 2; p++)
@@ -292,11 +332,16 @@ namespace
 		}
 	}
 
+	//    Function GetIniPath
+	//    Function Purpose: Builds the path to controllers.ini next to the executable
+	//    Function Output: Full wide path to controllers.ini
 	std::wstring GetIniPath()
 	{
 		return (AppHost::GetExeDir() / L"controllers.ini").wstring();
 	}
 
+	//    Function LoadMappingsFromIni
+	//    Function Purpose: Loads saved controller mappings from controllers.ini once, clamping invalid enum values to defaults
 	void LoadMappingsFromIni()
 	{
 		if (gConfigLoaded)
@@ -347,6 +392,8 @@ namespace
 		}
 	}
 
+	//    Function SaveMappingsToIni
+	//    Function Purpose: Persists both C64 port mappings and all slot bindings to controllers.ini
 	void SaveMappingsToIni()
 	{
 		const std::wstring path = GetIniPath();
@@ -366,6 +413,10 @@ namespace
 		}
 	}
 
+	//    Function FormatKeyShort
+	//    Function Purpose: Formats a Windows virtual-key code into a compact label (e.g., Up, RCtl, N8) for edit boxes
+	//    Function Inputs: vk - Windows virtual-key code
+	//    Function Output: Short wide key label
 	std::wstring FormatKeyShort(int vk)
 	{
 		if (vk >= '0' && vk <= 'Z')
@@ -408,6 +459,10 @@ namespace
 		}
 	}
 
+	//    Function DescribeBinding
+	//    Function Purpose: Produces both a compact box label and a full tooltip description for a ControlBinding
+	//    Function Inputs: b - control binding; devType - owning device backend type
+	//    Function Output: shortText - compact label; hintText - descriptive tooltip string
 	void DescribeBinding(const ControlBinding &b, ControllerDeviceType devType, std::wstring &shortText, std::wstring &hintText)
 	{
 		switch (b.kind)
@@ -504,6 +559,11 @@ namespace
 		}
 	}
 
+	//    Function ScaleWinMMAxis
+	//    Function Purpose: Normalizes a raw WinMM axis reading within [minVal, maxVal] to [-100, +100]
+	//    Function Inputs: raw - raw axis value; minVal/maxVal - axis range limits
+	//    Function Output: Clamped integer in [-100, +100]
+	//    Error handling: Returns 0 if maxVal <= minVal
 	int ScaleWinMMAxis(DWORD raw, DWORD minVal, DWORD maxVal)
 	{
 		if (maxVal <= minVal)
@@ -518,6 +578,10 @@ namespace
 		return v;
 	}
 
+	//    Function ScaleXInputAxis
+	//    Function Purpose: Normalizes a signed 16-bit XInput thumbstick value to [-100, +100]
+	//    Function Inputs: raw - raw XInput axis value
+	//    Function Output: Clamped integer in [-100, +100]
 	int ScaleXInputAxis(SHORT raw)
 	{
 		const int v = static_cast<int>(std::round((static_cast<double>(raw) / 32767.0) * 100.0));
@@ -526,6 +590,10 @@ namespace
 		return v;
 	}
 
+	//    Function DecodePovDir
+	//    Function Purpose: Converts a POV hat angle (hundredths of a degree) into a 4-way cardinal index
+	//    Function Inputs: pov - raw POV hat angle value
+	//    Function Output: 0=Up, 1=Right, 2=Down, 3=Left, or -1 if centered/invalid
 	int DecodePovDir(DWORD pov)
 	{
 		if (pov == JOY_POVCENTERED || pov > 36000u) return -1;
@@ -536,6 +604,10 @@ namespace
 		return -1;
 	}
 
+	//    Function PovMatchesDir
+	//    Function Purpose: Tests whether a POV hat reading includes the given cardinal direction (supporting diagonals)
+	//    Function Inputs: pov - raw POV angle; dir - cardinal index (0..3)
+	//    Function Output: true if pov falls within the cardinal cone
 	bool PovMatchesDir(DWORD pov, int dir)
 	{
 		if (pov == JOY_POVCENTERED || pov > 36000u) return false;
@@ -549,6 +621,10 @@ namespace
 		}
 	}
 
+	//    Function GetWinMMAxisValues
+	//    Function Purpose: Scales all available WinMM axes (X, Y, Z, R, U, V) into [-100, +100]
+	//    Function Inputs: info - polled JOYINFOEX; caps - device capabilities
+	//    Function Output: outScaled - 6-element array of scaled axis values
 	void GetWinMMAxisValues(const JOYINFOEX &info, const JOYCAPSW &caps, int outScaled[6])
 	{
 		outScaled[0] = ScaleWinMMAxis(info.dwXpos, caps.wXmin, caps.wXmax);
@@ -559,6 +635,10 @@ namespace
 		outScaled[5] = (caps.wCaps & JOYCAPS_HASV) ? ScaleWinMMAxis(info.dwVpos, caps.wVmin, caps.wVmax) : 0;
 	}
 
+	//    Function GetXInputAxisValues
+	//    Function Purpose: Scales all 4 XInput thumbstick axes (LX, LY, RX, RY) into [-100, +100]
+	//    Function Inputs: state - polled XINPUT_STATE
+	//    Function Output: outScaled - 4-element array of scaled axis values
 	void GetXInputAxisValues(const XINPUT_STATE &state, int outScaled[4])
 	{
 		outScaled[0] = ScaleXInputAxis(state.Gamepad.sThumbLX);
@@ -567,11 +647,19 @@ namespace
 		outScaled[3] = ScaleXInputAxis(state.Gamepad.sThumbRY);
 	}
 
+	//    Function IsDigitalKeyDown
+	//    Function Purpose: Checks whether a Windows virtual key is currently pressed via GetAsyncKeyState
+	//    Function Inputs: vk - Windows virtual-key code
+	//    Function Output: true if key is down and vk is within valid bounds (1..255)
 	bool IsDigitalKeyDown(int vk)
 	{
 		return vk > 0 && vk < 256 && ((::GetAsyncKeyState(vk) & 0x8000) != 0);
 	}
 
+	//    Function IsBindingPressed
+	//    Function Purpose: Evaluates whether a single control slot binding is currently triggered by keyboard, XInput, WinMM, or SonyHID state
+	//    Function Inputs: map - port mapping; slot - slot index; xiState/xiValid - XInput state; joyState/winAxes/winValid - WinMM/SonyHID state; allowKeyboard - focus gate
+	//    Function Output: true if the bound input exceeds its press threshold
 	bool IsBindingPressed(const C64PortMapping &map, int slot,
 		const XINPUT_STATE *xiState, bool xiValid,
 		const JOYINFOEX *joyState, const int winAxes[6], bool winValid,
@@ -611,6 +699,10 @@ namespace
 		}
 	}
 
+	//    Function ReadAnalogPotPair
+	//    Function Purpose: Converts an analog axis binding pair into an 8-bit C64 paddle potentiometer reading (0..255)
+	//    Function Inputs: negB/posB - opposing slot bindings; xiState/xiValid/winAxes/winValid - device states; invertPolarity - flip axis sign
+	//    Function Output: Clamped pot value (0..255, or 128 neutral if no analog axis is bound)
 	unsigned char ReadAnalogPotPair(const ControlBinding &negB, const ControlBinding &posB,
 		const XINPUT_STATE *xiState, bool xiValid,
 		const int winAxes[6], bool winValid,
@@ -654,6 +746,10 @@ namespace
 		return 128;
 	}
 
+	//    Function CaptureKeyMatchesBound
+	//    Function Purpose: Matches an incoming virtual key code (including distinguishing left/right Ctrl, Shift, and Alt) against a bound key
+	//    Function Inputs: incomingVk - Windows virtual key; boundCode - stored binding key code
+	//    Function Output: true if the key matches the bound control
 	bool CaptureKeyMatchesBound(WORD incomingVk, int boundCode)
 	{
 		if (incomingVk == static_cast<WORD>(boundCode)) return true;
@@ -677,6 +773,8 @@ namespace
 } // namespace
 
 //---------------------------------------------------------------------------
+//    Function JoyMappingWindow::JoyMappingWindow
+//    Function Purpose: Initializes dialog handles, brushes, capture baselines, and loads saved controller mappings
 JoyMappingWindow::JoyMappingWindow()
 	: FHwnd(nullptr),
 	  FPortList(nullptr),
@@ -704,6 +802,8 @@ JoyMappingWindow::JoyMappingWindow()
 	LoadMappingsFromIni();
 }
 
+//    Function JoyMappingWindow::~JoyMappingWindow
+//    Function Purpose: Cancels active capture, destroys the dialog window, and deletes allocated GDI fonts and brushes
 JoyMappingWindow::~JoyMappingWindow()
 {
 	FDestroying = true;
@@ -721,6 +821,10 @@ JoyMappingWindow::~JoyMappingWindow()
 	if (FWindowBrush != nullptr) ::DeleteObject(FWindowBrush);
 }
 
+//    Function JoyMappingWindow::Create
+//    Function Purpose: Registers the Joystick Mapping window class, creates the DPI-scaled window, and applies theme
+//    Function Inputs: owner - parent window handle
+//    Function Output: true if window creation succeeded
 bool JoyMappingWindow::Create(HWND owner)
 {
 	WNDCLASSEXW wc = {};
@@ -750,6 +854,10 @@ bool JoyMappingWindow::Create(HWND owner)
 	return FHwnd != nullptr;
 }
 
+//    Function JoyMappingWindow::WndProc
+//    Function Purpose: Static Win32 window procedure binding the JoyMappingWindow pointer on WM_NCCREATE and dispatching messages
+//    Function Inputs: hwnd/msg/wParam/lParam - standard Win32 message arguments
+//    Function Output: Message handling result
 LRESULT CALLBACK JoyMappingWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	JoyMappingWindow *self = nullptr;
@@ -771,6 +879,10 @@ LRESULT CALLBACK JoyMappingWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, L
 	return ::DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+//    Function JoyMappingWindow::EditSubclassProc
+//    Function Purpose: Subclass procedure for slot edit boxes handling click-to-capture, Escape cancel, Delete clear, and left/right modifier capture
+//    Function Inputs: hwnd/msg/wParam/lParam - message parameters; uIdSubclass - slot index; dwRefData - JoyMappingWindow pointer
+//    Function Output: Message handling result
 LRESULT CALLBACK JoyMappingWindow::EditSubclassProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass, DWORD_PTR dwRefData)
 {
 	auto *self = reinterpret_cast<JoyMappingWindow *>(dwRefData);
@@ -818,6 +930,9 @@ LRESULT CALLBACK JoyMappingWindow::EditSubclassProc(HWND hwnd, UINT msg, WPARAM 
 	return ::DefSubclassProc(hwnd, msg, wParam, lParam);
 }
 
+//    Function JoyMappingWindow::CreateControls
+//    Function Purpose: Builds DPI-scaled port/mode/device list boxes, subclassed binding edit boxes with tooltips, and Ok/Cancel buttons
+//    Function Inputs: hwnd - dialog window handle
 void JoyMappingWindow::CreateControls(HWND hwnd)
 {
 	const int dpi = AppHost::GetWindowDpi(hwnd);
@@ -923,6 +1038,9 @@ void JoyMappingWindow::CreateControls(HWND hwnd)
 	::SendMessageW(FBtnCancel, WM_SETFONT, reinterpret_cast<WPARAM>(FFont), TRUE);
 }
 
+//    Function JoyMappingWindow::SetEditTooltip
+//    Function Purpose: Updates the tooltip text associated with a slot binding edit control
+//    Function Inputs: edit - target edit control handle; hint - tooltip text to display
 void JoyMappingWindow::SetEditTooltip(HWND edit, const std::wstring &hint)
 {
 	if (FTooltip == nullptr || edit == nullptr)
@@ -937,6 +1055,10 @@ void JoyMappingWindow::SetEditTooltip(HWND edit, const std::wstring &hint)
 	::SendMessageW(FTooltip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&ti));
 }
 
+//    Function JoyMappingWindow::GetEditForSlot
+//    Function Purpose: Returns the edit control HWND corresponding to a control slot index
+//    Function Inputs: slot - C64ControlSlot index (0..SlotCount-1)
+//    Function Output: Edit control HWND or nullptr if out of range
 HWND JoyMappingWindow::GetEditForSlot(int slot) const
 {
 	if (slot >= 0 && slot < SlotCount)
@@ -946,6 +1068,10 @@ HWND JoyMappingWindow::GetEditForSlot(int slot) const
 	return nullptr;
 }
 
+//    Function JoyMappingWindow::GetSlotForEdit
+//    Function Purpose: Looks up the control slot index matching a given edit control HWND
+//    Function Inputs: edit - edit control handle
+//    Function Output: Matching slot index, or -1 if not found
 int JoyMappingWindow::GetSlotForEdit(HWND edit) const
 {
 	for (int s = 0; s < SlotCount; s++)
@@ -958,6 +1084,10 @@ int JoyMappingWindow::GetSlotForEdit(HWND edit) const
 	return -1;
 }
 
+//    Function JoyMappingWindow::HandleMessage
+//    Function Purpose: Handles control creation, custom header/slot theming, capture timer ticks, listbox selection changes, and Ok/Cancel
+//    Function Inputs: msg/wParam/lParam - Win32 message arguments
+//    Function Output: Message processing result
 LRESULT JoyMappingWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	switch (msg)
@@ -1100,6 +1230,8 @@ LRESULT JoyMappingWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 	return ::DefWindowProcW(FHwnd, msg, wParam, lParam);
 }
 
+//    Function JoyMappingWindow::RefreshWindowsControllers
+//    Function Purpose: Enumerates None, Keyboard, connected XInput, Sony HID, and non-duplicated WinMM controllers into the device list box
 void JoyMappingWindow::RefreshWindowsControllers()
 {
 	EnsureControllerApiLoaded();
@@ -1156,6 +1288,8 @@ void JoyMappingWindow::RefreshWindowsControllers()
 	::InvalidateRect(FDeviceList, nullptr, TRUE);
 }
 
+//    Function JoyMappingWindow::LoadPortToUi
+//    Function Purpose: Populates port, mode, device selection (auto-migrating legacy Sony WinMM entries), and slot edit boxes from FDraft
 void JoyMappingWindow::LoadPortToUi()
 {
 	CancelCapture();
@@ -1223,6 +1357,9 @@ void JoyMappingWindow::LoadPortToUi()
 	FUpdatingUi = false;
 }
 
+//    Function JoyMappingWindow::BeginCapture
+//    Function Purpose: Snapshots current input state as a baseline and starts the 25ms timer to capture the next button/axis/POV/key for slot
+//    Function Inputs: slot - target C64ControlSlot index
 void JoyMappingWindow::BeginCapture(int slot)
 {
 	if (slot < 0 || slot >= SlotCount) return;
@@ -1290,6 +1427,8 @@ void JoyMappingWindow::BeginCapture(int slot)
 	::SetTimer(FHwnd, IDT_JOY_CAPTURE, 25, nullptr);
 }
 
+//    Function JoyMappingWindow::CancelCapture
+//    Function Purpose: Stops the capture timer and restores the previous binding label and tooltip on the active edit box
 void JoyMappingWindow::CancelCapture()
 {
 	if (FHwnd != nullptr && ::IsWindow(FHwnd))
@@ -1313,6 +1452,9 @@ void JoyMappingWindow::CancelCapture()
 	FCapturingSlot = -1;
 }
 
+//    Function JoyMappingWindow::ApplyCapturedBinding
+//    Function Purpose: Commits a newly captured ControlBinding to the draft mapping, stops the capture timer, and refreshes the edit box
+//    Function Inputs: binding - captured input binding to store
 void JoyMappingWindow::ApplyCapturedBinding(const ControlBinding &binding)
 {
 	if (FCapturingSlot < 0 || FCapturingSlot >= SlotCount) return;
@@ -1332,6 +1474,8 @@ void JoyMappingWindow::ApplyCapturedBinding(const ControlBinding &binding)
 	}
 }
 
+//    Function JoyMappingWindow::OnCaptureTimerTick
+//    Function Purpose: Polls the active device backend for newly pressed buttons, triggers, POV directions, axes, or keys during interactive binding
 void JoyMappingWindow::OnCaptureTimerTick()
 {
 	if (FCapturingSlot < 0 || FCapturingSlot >= SlotCount || !IsVisible())
@@ -1478,6 +1622,8 @@ void JoyMappingWindow::OnCaptureTimerTick()
 	}
 }
 
+//    Function JoyMappingWindow::OnShow
+//    Function Purpose: Reloads saved mappings into FDraft, refreshes controller lists, updates UI, and reapplies the active theme
 void JoyMappingWindow::OnShow()
 {
 	LoadMappingsFromIni();
@@ -1489,6 +1635,8 @@ void JoyMappingWindow::OnShow()
 	AppHost::ApplyWindowTheme(FHwnd);
 }
 
+//    Function JoyMappingWindow::OnOk
+//    Function Purpose: Cancels capture, commits FDraft to active mappings, saves controllers.ini, and hides the dialog
 void JoyMappingWindow::OnOk()
 {
 	CancelCapture();
@@ -1498,12 +1646,16 @@ void JoyMappingWindow::OnOk()
 	Hide();
 }
 
+//    Function JoyMappingWindow::OnCancel
+//    Function Purpose: Cancels capture and hides the dialog without saving draft changes
 void JoyMappingWindow::OnCancel()
 {
 	CancelCapture();
 	Hide();
 }
 
+//    Function JoyMappingWindow::Show
+//    Function Purpose: Prepares, shows, and focuses the Joystick Mapping dialog
 void JoyMappingWindow::Show()
 {
 	if (FHwnd == nullptr || !::IsWindow(FHwnd)) return;
@@ -1526,6 +1678,9 @@ bool JoyMappingWindow::IsVisible() const
 }
 
 //---------------------------------------------------------------------------
+//    Function PollC64Controllers
+//    Function Purpose: Polls both configured C64 control ports (XInput, Sony HID, WinMM, Keyboard) and updates CIA1 joystick masks and paddle pots
+//    Error handling: Clears inputs to neutral when the mapping dialog is open or emulator/CIA1 pointers are null
 void PollC64Controllers()
 {
 	LoadMappingsFromIni();
@@ -1657,6 +1812,10 @@ void PollC64Controllers()
 	}
 }
 
+//    Function IsKeyBoundToC64Controller
+//    Function Purpose: Checks whether a virtual key is currently bound to a keyboard joystick port so keyboard handlers can avoid typing it
+//    Function Inputs: vk - Windows virtual-key code
+//    Function Output: true if vk is bound to an active keyboard controller mapping (false while mapping dialog is visible)
 bool IsKeyBoundToC64Controller(WORD vk)
 {
 	LoadMappingsFromIni();
@@ -1683,6 +1842,8 @@ bool IsKeyBoundToC64Controller(WORD vk)
 	return false;
 }
 
+//    Function ShutdownControllers
+//    Function Purpose: Cleanly stops background Sony HID polling threads on application shutdown
 void ShutdownControllers()
 {
 	SonyHidManager::Instance().Shutdown();

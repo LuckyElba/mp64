@@ -12,6 +12,8 @@ class CIA1;
 class CIA2;
 class Virtual1541;
 
+//    Data Structure PendingCiaSnapshot
+//    Purpose: Stores deferred CIA1/CIA2 serialized state blobs when a snapshot is loaded before CIA worker threads exist
 struct PendingCiaSnapshot
 {
 	bool valid = false;

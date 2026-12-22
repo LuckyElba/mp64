@@ -1,4 +1,40 @@
 //---------------------------------------------------------------------------
+/*
+mp64 PeggSoft Permissive Attribution License
+
+Copyright (c) 2026 D. Matthew Pegg, PeggSoft
+
+Original project:
+mp64
+https://github.com/LuckyElba/mp64
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software for any lawful purpose, subject to the following conditions:
+
+1. The above copyright notice, the name "D. Matthew Pegg", the name
+   "PeggSoft", and a reference to the original source repository
+   https://github.com/LuckyElba/MCPActivity must be retained in the Software
+   or in accompanying documentation distributed with the Software.
+
+2. Modified versions are permitted, provided they retain an attribution
+   identifying D. Matthew Pegg / PeggSoft as the original author and include
+   a reference to the original MCP Activity source repository.
+
+3. The Software may not be used for any unlawful purpose.
+*/
+//---------------------------------------------------------------------------
+/*
+mp64 started life as m64 in 2015/2016
+It was written by hand in Embacadero's C++Builder
+In 2926 it was converted by Gemma Neon to Microsoft Visual Studio C++23  (2026 Edition)
+and made into a Github ready project from a local svn file.
+
+Dark/Light/Auto themes have beeb added as well as a little dialog clean up.
+Comments were checked by AI for spelling and neatness.
+*/
+//---------------------------------------------------------------------------
 #include "main.h"
 #include "AppHost.h"
 #include "m64Screen.h"
@@ -37,6 +73,10 @@ namespace
 	const char *kKernelRom = "KERNAL.ROM";
 	const char *kBasicRom = "BASIC.ROM";
 
+	//    Function ToLowerW
+	//    Function Purpose: Returns a lowercase copy of a wide string
+	//    Function Inputs: s - input wide string
+	//    Function Output: Lowercased wide string
 	std::wstring ToLowerW(std::wstring s)
 	{
 		for (wchar_t &c : s)
@@ -46,6 +86,9 @@ namespace
 		return s;
 	}
 
+	//    Function ShowErrorMsg
+	//    Function Purpose: Displays an error MessageBox owned by owner with the standard mp64 caption
+	//    Function Inputs: owner - parent window handle; msg - error message text
 	void ShowErrorMsg(HWND owner, const std::wstring &msg)
 	{
 		::MessageBoxW(owner, msg.c_str(), L"mp64", MB_OK | MB_ICONERROR);
@@ -53,6 +96,8 @@ namespace
 } // namespace
 
 //---------------------------------------------------------------------------
+//    Function DebugMainWindow::DebugMainWindow
+//    Function Purpose: Initialises control handles and state flags, allocates the queued key buffer, and creates Virtual1541 drive 8
 DebugMainWindow::DebugMainWindow()
 	: FHwnd(nullptr),
 	  FDebugOutput(nullptr),
@@ -93,12 +138,15 @@ DebugMainWindow::DebugMainWindow()
 	  FUsingRichEdit(false),
 	  FClosing(false),
 	  FDestroying(false),
+
 	  FIrqTimerEnabled(false)
 {
 	InitKeyBuffer(DefaultKeyBufferSize);
 	drive1541 = new Virtual1541(8);
 }
 
+//    Function DebugMainWindow::~DebugMainWindow
+//    Function Purpose: Shuts down emulation, destroys window and GDI fonts/brushes, frees drive1541/Emu, and releases the key buffer
 DebugMainWindow::~DebugMainWindow()
 {
 	FDestroying = true;
@@ -121,6 +169,9 @@ DebugMainWindow::~DebugMainWindow()
 	FreeKeyBuffer();
 }
 
+//    Function DebugMainWindow::Create
+//    Function Purpose: Registers the Debug main window class and creates the main debugger window
+//    Function Output: true if window creation succeeded
 bool DebugMainWindow::Create()
 {
 	WNDCLASSEXW wc = {};
@@ -145,6 +196,9 @@ bool DebugMainWindow::Create()
 	return FHwnd != nullptr;
 }
 
+//    Function DebugMainWindow::CreateMenus
+//    Function Purpose: Constructs and attaches the File, Emulate, Drive, Roms, Controllers, Windows, and Help menu bar
+//    Function Inputs: hwnd - target DebugMainWindow handle
 void DebugMainWindow::CreateMenus(HWND hwnd)
 {
 	FMainMenu = ::CreateMenu();
@@ -219,6 +273,9 @@ void DebugMainWindow::CreateMenus(HWND hwnd)
 	::SetMenu(hwnd, FMainMenu);
 }
 
+//    Function DebugMainWindow::CreateControls
+//    Function Purpose: Creates toolbar buttons, register/address inputs, RichEdit (or EDIT fallback) debug/note panels, applies theme, and lays out controls
+//    Function Inputs: hwnd - parent DebugMainWindow handle
 void DebugMainWindow::CreateControls(HWND hwnd)
 {
 	const int dpi = AppHost::GetWindowDpi(hwnd);
@@ -323,6 +380,8 @@ void DebugMainWindow::CreateControls(HWND hwnd)
 	LayoutControls(rc.right - rc.left, rc.bottom - rc.top);
 }
 
+//    Function DebugMainWindow::ApplyTheme
+//    Function Purpose: Updates RichEdit background colors to match the active palette, refreshes fonts/colors, and themes child controls
 void DebugMainWindow::ApplyTheme()
 {
 	const AppHost::ThemeColors &tc = AppHost::GetThemeColors();
@@ -341,6 +400,8 @@ void DebugMainWindow::ApplyTheme()
 	AppHost::ApplyWindowTheme(FHwnd);
 }
 
+//    Function DebugMainWindow::RefreshDpiControls
+//    Function Purpose: Reapplies DPI-scaled CHARFORMAT2W font faces, sizes, and theme text colors to the RichEdit output panes
 void DebugMainWindow::RefreshDpiControls()
 {
 	if (!FUsingRichEdit || FHwnd == nullptr) return;
@@ -365,6 +426,9 @@ void DebugMainWindow::RefreshDpiControls()
 	syncRichEdit(FNote, L"Courier New", 12, tc.text);
 }
 
+//    Function DebugMainWindow::LayoutControls
+//    Function Purpose: Repositions and resizes toolbar rows, left debug pane, right status header, and note/memory pane for the client dimensions
+//    Function Inputs: width/height - client area size in pixels
 void DebugMainWindow::LayoutControls(int width, int height)
 {
 	if (width <= 0 || height <= 0) return;
@@ -411,6 +475,8 @@ void DebugMainWindow::LayoutControls(int width, int height)
 	::MoveWindow(FNote, rightX, topH + statusH, rightW, std::max(40, height - topH - statusH), TRUE);
 }
 
+//    Function DebugMainWindow::UpdateMenuChecks
+//    Function Purpose: Synchronizes menu checkmarks and enabled states for PAL/NTSC, SID model, mute, tape play, quick-load, fullscreen, and theme
 void DebugMainWindow::UpdateMenuChecks()
 {
 	if (FEmulateMenu == nullptr) return;
@@ -445,6 +511,9 @@ void DebugMainWindow::UpdateMenuChecks()
 	}
 }
 
+//    Function DebugMainWindow::SetIrqTimerEnabled
+//    Function Purpose: Starts or stops the fallback 20ms IRQ timer used when running without CIA1
+//    Function Inputs: enabled - true to enable timer, false to kill it
 void DebugMainWindow::SetIrqTimerEnabled(bool enabled)
 {
 	FIrqTimerEnabled = enabled;
@@ -453,6 +522,10 @@ void DebugMainWindow::SetIrqTimerEnabled(bool enabled)
 	else         ::KillTimer(FHwnd, IDT_MAIN_IRQ_TIMER);
 }
 
+//    Function DebugMainWindow::WndProc
+//    Function Purpose: Static Win32 window procedure binding the DebugMainWindow pointer on WM_NCCREATE and dispatching messages
+//    Function Inputs: hwnd/msg/wParam/lParam - standard Win32 message arguments
+//    Function Output: Message processing result
 LRESULT CALLBACK DebugMainWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	DebugMainWindow *self = nullptr;
@@ -474,6 +547,10 @@ LRESULT CALLBACK DebugMainWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LP
 	return ::DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+//    Function DebugMainWindow::HandleMessage
+//    Function Purpose: Handles window lifecycle, DPI changes, themed painting, hotkeys (F9-F12), buttons, menus, and hide-on-close
+//    Function Inputs: msg/wParam/lParam - Win32 message arguments
+//    Function Output: Message handling result
 LRESULT DebugMainWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	switch (msg)
@@ -658,6 +735,8 @@ LRESULT DebugMainWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 	return ::DefWindowProcW(FHwnd, msg, wParam, lParam);
 }
 
+//    Function DebugMainWindow::Show
+//    Function Purpose: Refreshes DPI formatting and menu check states, then shows the debug window
 void DebugMainWindow::Show()
 {
 	if (FHwnd != nullptr && ::IsWindow(FHwnd))
@@ -689,6 +768,8 @@ bool DebugMainWindow::IsVisible() const
 	return FHwnd != nullptr && ::IsWindow(FHwnd) && ::IsWindowVisible(FHwnd);
 }
 
+//    Function DebugMainWindow::StopCiaThreads
+//    Function Purpose: Releases live keyboard inputs, stops CIA1/CIA2 instances, and deletes them safely
 void DebugMainWindow::StopCiaThreads()
 {
 	ReleaseAllC64Keys();
@@ -702,6 +783,8 @@ void DebugMainWindow::StopCiaThreads()
 	if (oldCia2 != nullptr) { oldCia2->StopThread(); delete oldCia2; }
 }
 
+//    Function DebugMainWindow::ShutdownEmulator
+//    Function Purpose: Stops timers, signals emulation break/stop, and tears down CIA1/CIA2 instances during shutdown
 void DebugMainWindow::ShutdownEmulator()
 {
 	FClosing = true;
@@ -719,6 +802,9 @@ void DebugMainWindow::ShutdownEmulator()
 	StopCiaThreads();
 }
 
+//    Function DebugMainWindow::LoadRoms
+//    Function Purpose: Locates and loads CHAR.ROM, KERNAL.ROM, BASIC.ROM, and optional 1541.ROM/DOS1541.ROM from the ROMS directory
+//    Error handling: Logs missing or unreadable ROM files without crashing and falls back to Virtual1541 if 1541 ROM is absent
 void DebugMainWindow::LoadRoms()
 {
 	if (!Emu) Emu = new mEmulator();
@@ -816,6 +902,9 @@ void DebugMainWindow::LoadRoms()
 	}
 }
 
+//    Function DebugMainWindow::Output
+//    Function Purpose: Appends a narrow string line to the main debug output pane if alive
+//    Function Inputs: s - message string to append
 void DebugMainWindow::Output(const std::string &s)
 {
 	if (!IsAlive()) return;
@@ -842,12 +931,17 @@ void DebugMainWindow::OutputNote(const char *s)
 	if (s != nullptr) OutputNote(std::string(s));
 }
 
+//    Function DebugMainWindow::OutputNote
+//    Function Purpose: Appends a narrow string line to the right-hand memory/note output pane
+//    Function Inputs: s - message string to append
 void DebugMainWindow::OutputNote(const std::string &s)
 {
 	if (FNote == nullptr || !::IsWindow(FNote)) return;
 	AppHost::AppendEditLine(FNote, AppHost::ToWide(s), FUsingRichEdit);
 }
 
+//    Function DebugMainWindow::ClearOutput
+//    Function Purpose: Clears both the left debug log pane and the right note/memory pane
 void DebugMainWindow::ClearOutput()
 {
 	if (FDebugOutput != nullptr) ::SetWindowTextW(FDebugOutput, L"");
@@ -859,6 +953,9 @@ void DebugMainWindow::ClearNoteOutput()
 	if (FNote != nullptr) ::SetWindowTextW(FNote, L"");
 }
 
+//    Function DebugMainWindow::SetRegisterStatusText
+//    Function Purpose: Updates the CPU register, status flag, and test counter UI controls
+//    Function Inputs: status - PC/A/X/Y text; flags - SP/NV-BDIZC text; test - test number label
 void DebugMainWindow::SetRegisterStatusText(const std::string &status, const std::string &flags, const std::string &test)
 {
 	AppHost::SetWindowTextStr(FEdtStatus, AppHost::ToWide(status));
@@ -872,17 +969,24 @@ void DebugMainWindow::ScrollDebugOutputToEnd()
 	::SendMessageW(FDebugOutput, WM_VSCROLL, SB_BOTTOM, 0);
 }
 
+//    Function DebugMainWindow::GetDumpLocation
+//    Function Purpose: Parses the hex start address from the memory dump edit box (defaults to $0200)
+//    Function Output: 16-bit memory dump starting address
 unsigned short DebugMainWindow::GetDumpLocation()
 {
 	return AppHost::ParseHex16(AppHost::GetWindowTextStr(FEdtDumpMemory), 0x0200);
 }
 
+//    Function DebugMainWindow::btnDisassembleClick
+//    Function Purpose: Disassembles memory starting at the hex address entered in FEdtAddress
 void DebugMainWindow::btnDisassembleClick()
 {
 	if (Emu == nullptr) return;
 	Emu->Disassemble(AppHost::ParseHex16(AppHost::GetWindowTextStr(FEdtAddress), 0xE000));
 }
 
+//    Function DebugMainWindow::btnUdateClick
+//    Function Purpose: Redraws the border and full C64 display on the screen window
 void DebugMainWindow::btnUdateClick()
 {
 	if (frmm64Screeen != nullptr)
@@ -892,12 +996,17 @@ void DebugMainWindow::btnUdateClick()
 	}
 }
 
+//    Function DebugMainWindow::btnDumpMemoryClick
+//    Function Purpose: Clears the note pane and dumps 2048 bytes of memory starting at GetDumpLocation()
 void DebugMainWindow::btnDumpMemoryClick()
 {
 	if (Emu == nullptr) return;
 	ClearNoteOutput();
 	Emu->DumpMemory(GetDumpLocation(), 2048);
 }
+
+//    Function DebugMainWindow::btnEmulateClick
+//    Function Purpose: Loads ROMs, resets CPU port, reads the $FFFC/$FFFD reset vector, and prepares FEdtRunFrom
 
 void DebugMainWindow::btnEmulateClick()
 {
@@ -910,6 +1019,8 @@ void DebugMainWindow::btnEmulateClick()
 	if (FBtnUpdate != nullptr) ::EnableWindow(FBtnUpdate, TRUE);
 }
 
+//    Function DebugMainWindow::btnDumpStackClick
+//    Function Purpose: Displays the configured memory/stack dump and refreshes CPU register status controls
 void DebugMainWindow::btnDumpStackClick()
 {
 	if (Emu == nullptr) return;
@@ -922,6 +1033,8 @@ void DebugMainWindow::btnLoadRomsClick()
 	LoadRoms();
 }
 
+//    Function DebugMainWindow::btnStepClick
+//    Function Purpose: Executes a single 6502 instruction at FEdtRunFrom and updates the address box with the new PC
 void DebugMainWindow::btnStepClick()
 {
 	if (Emu == nullptr || FClosing) return;
@@ -935,6 +1048,8 @@ void DebugMainWindow::btnStepClick()
 	if (FBtnEmulate != nullptr) ::EnableWindow(FBtnEmulate, TRUE);
 }
 
+//    Function DebugMainWindow::btnStopClick
+//    Function Purpose: Requests emulation to break at the next instruction and stops CIA threads if idle
 void DebugMainWindow::btnStopClick()
 {
 	if (Emu == nullptr) return;
@@ -948,6 +1063,8 @@ void DebugMainWindow::btnStopClick()
 	}
 }
 
+//    Function DebugMainWindow::btnRunClick
+//    Function Purpose: Creates CIA1/CIA2, applies any deferred save-state CIA snapshot, focuses the screen window, and runs the Emulate loop until stopped
 void DebugMainWindow::btnRunClick()
 {
 	if (Emu == nullptr || FClosing || Emu->Running) return;
@@ -1012,6 +1129,8 @@ void DebugMainWindow::btnRunClick()
 	Emu->BreakNow = false;
 }
 
+//    Function DebugMainWindow::btnPokeClick
+//    Function Purpose: Writes a single hex byte from FEdtPokeValue into the hex address from FEdtPokeAddress
 void DebugMainWindow::btnPokeClick()
 {
 	if (Emu == nullptr) return;
@@ -1020,6 +1139,9 @@ void DebugMainWindow::btnPokeClick()
 	Emu->WriteMem(addr, val);
 }
 
+//    Function DebugMainWindow::btnLoadTestsClick
+//    Function Purpose: Loads 6502_functional_test.bin into RAM at offset +10 without ROMs and sets start address to $0800
+//    Error handling: Logs missing or unreadable test binary without crashing
 void DebugMainWindow::btnLoadTestsClick()
 {
 	ClearOutput();
@@ -1067,6 +1189,8 @@ void DebugMainWindow::bntClearMemoClick()
 	if (FDebugOutput != nullptr) ::SetWindowTextW(FDebugOutput, L"");
 }
 
+//    Function DebugMainWindow::btnClearRegistersClick
+//    Function Purpose: Zeroes CPU registers PC, A, X, Y, SP, and all status flags
 void DebugMainWindow::btnClearRegistersClick()
 {
 	if (Emu == nullptr) return;
@@ -1083,6 +1207,8 @@ void DebugMainWindow::btnIRQTriggerClick()
 	if (Emu != nullptr) Emu->TriggerIRQ();
 }
 
+//    Function DebugMainWindow::OnIrqTimer
+//    Function Purpose: Fallback periodic IRQ trigger used only when emulation runs without a live CIA1 instance
 void DebugMainWindow::OnIrqTimer()
 {
 	if (FClosing || AppHost::IsTerminated() || Emu == nullptr || !Emu->Running || Emu->Stop)
@@ -1112,6 +1238,8 @@ void DebugMainWindow::cbxBreakIRQClick()
 	}
 }
 
+//    Function DebugMainWindow::ResetCiaMemDefaults
+//    Function Purpose: Restores CIA1 ($DC00) and CIA2 ($DD00) shadow register bytes in Emu->ioMem to power-on defaults
 void DebugMainWindow::ResetCiaMemDefaults()
 {
 	if (Emu == nullptr) return;
@@ -1130,6 +1258,9 @@ void DebugMainWindow::ResetCiaMemDefaults()
 	Emu->ioMem[0xD0B] = 0x01;
 }
 
+//    Function DebugMainWindow::PerformReset
+//    Function Purpose: Executes a cold reset (clears RAM and reloads ROMs) or warm reset (preserves RAM, jumps to $FE66 if valid), re-creating CIAs if running
+//    Function Inputs: coldReset - true for power-on cold reset, false for warm reset
 void DebugMainWindow::PerformReset(bool coldReset)
 {
 	if (FClosing) return;
@@ -1212,6 +1343,9 @@ void DebugMainWindow::PerformReset(bool coldReset)
 void DebugMainWindow::btnColdResetClick() { PerformReset(true); }
 void DebugMainWindow::btnWormResetClick() { PerformReset(false); }
 
+//    Function DebugMainWindow::btn1541Click
+//    Function Purpose: Opens the DiskDriveDialog modal browser and mounts the selected .D64 (Virtual + True1541) or .G64 (True1541 only) disk image
+//    Error handling: Reports missing 1541.ROM for G64 images and shows error dialogs on mount failures
 void DebugMainWindow::btn1541Click()
 {
 	if (frm1541 == nullptr) return;
@@ -1268,6 +1402,8 @@ void DebugMainWindow::btn1541Click()
 	}
 }
 
+//    Function DebugMainWindow::EjectDisk1541
+//    Function Purpose: Unmounts any disk image currently loaded in Virtual1541 and/or True1541 and logs the ejection
 void DebugMainWindow::EjectDisk1541()
 {
 	bool ejected = false;
@@ -1282,6 +1418,8 @@ void DebugMainWindow::N2Click()
 	else AppHost::RequestTerminate();
 }
 
+//    Function DebugMainWindow::Emulate1Click
+//    Function Purpose: Loads ROMs/reset vector and immediately starts continuous C64 emulation
 void DebugMainWindow::Emulate1Click()
 {
 	btnEmulateClick();
@@ -1293,6 +1431,9 @@ void DebugMainWindow::Attach15411Click() { btn1541Click(); }
 void DebugMainWindow::AttachDisc1Click() { btn1541Click(); }
 void DebugMainWindow::Setup1Click() { if (frmJoyMapping != nullptr) frmJoyMapping->Show(); }
 
+//    Function DebugMainWindow::MenuLoadPrgT64Click
+//    Function Purpose: Prompts for a .PRG or .T64 file, loads it into C64 RAM, and queues "RUN\r" when loaded at BASIC start ($0801)
+//    Error handling: Shows an error dialog if loading fails
 void DebugMainWindow::MenuLoadPrgT64Click()
 {
 	if (Emu == nullptr) btnEmulateClick();
@@ -1322,6 +1463,9 @@ void DebugMainWindow::MenuLoadPrgT64Click()
 	}
 }
 
+//    Function DebugMainWindow::MenuAttachCartClick
+//    Function Purpose: Prompts for a .CRT/.BIN cartridge image, attaches it, performs a cold reset, and refocuses the screen window
+//    Error handling: Shows an error dialog if loading fails
 void DebugMainWindow::MenuAttachCartClick()
 {
 	if (Emu == nullptr) Emu = new mEmulator();
@@ -1351,6 +1495,8 @@ void DebugMainWindow::MenuAttachCartClick()
 	}
 }
 
+//    Function DebugMainWindow::MenuDetachCartClick
+//    Function Purpose: Detaches any active cartridge and triggers a cold reset
 void DebugMainWindow::MenuDetachCartClick()
 {
 	if (Emu != nullptr && Emu->Cart.IsActive())
@@ -1361,6 +1507,9 @@ void DebugMainWindow::MenuDetachCartClick()
 	}
 }
 
+//    Function DebugMainWindow::MenuAttachTapClick
+//    Function Purpose: Prompts for a .TAP tape image, loads it into the datasette, presses PLAY, and updates menu state
+//    Error handling: Shows an error dialog if TAP loading fails
 void DebugMainWindow::MenuAttachTapClick()
 {
 	if (Emu == nullptr) Emu = new mEmulator();
@@ -1384,6 +1533,8 @@ void DebugMainWindow::MenuAttachTapClick()
 	}
 }
 
+//    Function DebugMainWindow::MenuToggleTapePlayClick
+//    Function Purpose: Toggles the datasette PLAY button when a tape is attached and refreshes menu checkmarks
 void DebugMainWindow::MenuToggleTapePlayClick()
 {
 	if (Emu == nullptr || !Emu->Datasette.IsAttached()) return;
@@ -1392,6 +1543,8 @@ void DebugMainWindow::MenuToggleTapePlayClick()
 	Output("Datasette: " + AppHost::ToUtf8(Emu->Datasette.GetStatusText()));
 }
 
+//    Function DebugMainWindow::MenuDetachTapClick
+//    Function Purpose: Ejects the attached .TAP tape image from the datasette and refreshes menu state
 void DebugMainWindow::MenuDetachTapClick()
 {
 	if (Emu != nullptr && Emu->Datasette.IsAttached())
@@ -1430,6 +1583,8 @@ void DebugMainWindow::MenuSid8580Click()
 	Output("SID model: MOS 8580");
 }
 
+//    Function DebugMainWindow::MenuToggleMuteClick
+//    Function Purpose: Toggles SID audio muting and refreshes menu checkmarks
 void DebugMainWindow::MenuToggleMuteClick()
 {
 	if (Emu == nullptr) return;
@@ -1439,6 +1594,9 @@ void DebugMainWindow::MenuToggleMuteClick()
 	Output(nextMuted ? "SID Audio: Muted" : "SID Audio: Unmuted");
 }
 
+//    Function DebugMainWindow::MenuSaveStateClick
+//    Function Purpose: Prompts for a destination .m64s path and saves the full emulator state snapshot
+//    Error handling: Shows an error dialog if saving fails
 void DebugMainWindow::MenuSaveStateClick()
 {
 	if (Emu == nullptr)
@@ -1469,6 +1627,9 @@ void DebugMainWindow::MenuSaveStateClick()
 	}
 }
 
+//    Function DebugMainWindow::MenuLoadStateClick
+//    Function Purpose: Prompts for a .m64s save state file, loads it (loading ROMs if needed), and refreshes registers, menus, and display
+//    Error handling: Shows an error dialog if loading or CRC validation fails
 void DebugMainWindow::MenuLoadStateClick()
 {
 	if (Emu == nullptr)
@@ -1509,6 +1670,9 @@ void DebugMainWindow::MenuLoadStateClick()
 	}
 }
 
+//    Function DebugMainWindow::MenuQuickSaveClick
+//    Function Purpose: Saves the current emulator state directly to the default quicksave.m64s file
+//    Error handling: Shows an error dialog if saving fails
 void DebugMainWindow::MenuQuickSaveClick()
 {
 	if (Emu == nullptr)
@@ -1529,6 +1693,9 @@ void DebugMainWindow::MenuQuickSaveClick()
 	}
 }
 
+//    Function DebugMainWindow::MenuQuickLoadClick
+//    Function Purpose: Loads the default quicksave.m64s file if present and refreshes registers, menus, and display
+//    Error handling: Logs if quicksave does not exist and shows an error dialog if loading fails
 void DebugMainWindow::MenuQuickLoadClick()
 {
 	const std::wstring path = GetQuickSavePath();

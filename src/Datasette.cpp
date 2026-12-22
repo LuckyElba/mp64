@@ -9,6 +9,8 @@
 #include "AppHost.h"
 //---------------------------------------------------------------------------
 
+//    Function mDatasette::mDatasette
+//    Function Purpose: Initializes the datasette to detached, stopped, motor-off state
 mDatasette::mDatasette()
 	: FAttached(false),
 	  FPlayPressed(false),
@@ -19,6 +21,8 @@ mDatasette::mDatasette()
 {
 }
 
+//    Function mDatasette::Detach
+//    Function Purpose: Ejects the current TAP image, stops playback/motor, and clears tape data and filename
 void mDatasette::Detach()
 {
 	FAttached = false;
@@ -31,6 +35,8 @@ void mDatasette::Detach()
 	FFileName = L"";
 }
 
+//    Function mDatasette::Reset
+//    Function Purpose: Rewinds the tape cursor to the start and turns off the motor
 void mDatasette::Reset()
 {
 	FPos = 0;
@@ -42,6 +48,9 @@ void mDatasette::Reset()
 	}
 }
 
+//    Function mDatasette::SetPlayPressed
+//    Function Purpose: Toggles the PLAY button state and primes the next pulse countdown when starting playback
+//    Function Inputs: pressed - true to engage PLAY, false to release
 void mDatasette::SetPlayPressed(bool pressed)
 {
 	if (!FAttached)
@@ -56,6 +65,11 @@ void mDatasette::SetPlayPressed(bool pressed)
 	}
 }
 
+//    Function mDatasette::LoadTap
+//    Function Purpose: Reads and validates a C64-TAPE-RAW (.TAP v0/v1) image into memory and attaches it to the datasette
+//    Function Inputs: path - filesystem path to the .TAP file
+//    Function Output: errOut - descriptive error message on failure; returns true if tape attached
+//    Error handling: Validates file open, size bounds (20 B..16 MB), magic signature, version (<= 1), and read completeness
 bool mDatasette::LoadTap(const std::wstring &path, std::wstring &errOut)
 {
 	errOut = L"";
@@ -108,6 +122,10 @@ bool mDatasette::LoadTap(const std::wstring &path, std::wstring &errOut)
 	return FAttached;
 }
 
+//    Function mDatasette::DecodeNextPulseCycles
+//    Function Purpose: Decodes the next pulse duration in PHI2 cycles from TAP v0 or v1 raw data and advances FPos
+//    Function Output: Pulse interval in PHI2 cycles (0 at end of tape)
+//    Error handling: Clamps FPos to end-of-tape and returns 0 if a v1 24-bit extended pulse is truncated
 unsigned int mDatasette::DecodeNextPulseCycles()
 {
 	if (FPos >= FTapData.size())
@@ -136,6 +154,10 @@ unsigned int mDatasette::DecodeNextPulseCycles()
 	return (cyc > 0u) ? cyc : 2048u;
 }
 
+//    Function mDatasette::Clock
+//    Function Purpose: Advances tape playback by phi2Cycles when attached, playing, and motor-on; stops automatically at end of tape
+//    Function Inputs: phi2Cycles - number of elapsed PHI2 cycles
+//    Function Output: true if at least one pulse edge fired during this interval (signals CIA1 FLAG)
 bool mDatasette::Clock(int phi2Cycles)
 {
 	if (!FAttached || !FPlayPressed || !FMotorOn || phi2Cycles <= 0)
@@ -177,6 +199,9 @@ bool mDatasette::Clock(int phi2Cycles)
 	return pulseFired;
 }
 
+//    Function mDatasette::GetStatusText
+//    Function Purpose: Formats a human-readable status string showing the attached filename, PLAY/STOP state, and percent progress
+//    Function Output: Wide status string for display in menus or UI
 std::wstring mDatasette::GetStatusText() const
 {
 	if (!FAttached)
@@ -187,6 +212,11 @@ std::wstring mDatasette::GetStatusText() const
 	return FFileName + (FPlayPressed ? L" [PLAY " : L" [STOP ") + std::to_wstring(pct) + L"%]";
 }
 
+//    Function LoadPrgBytesIntoMemory
+//    Function Purpose: Loads a PRG byte buffer (2-byte little-endian load address + payload) into C64 RAM and updates BASIC end pointers
+//    Function Inputs: emu - target emulator; data - raw PRG bytes; size - byte length of data
+//    Function Output: outLoadAddr/outEndAddr - loaded address range; errOut - error message on failure; returns true on success
+//    Error handling: Rejects null pointers, buffers < 3 bytes, and payloads overflowing 64 KB RAM
 bool LoadPrgBytesIntoMemory(mEmulator *emu, const unsigned char *data, size_t size,
 	unsigned short &outLoadAddr, unsigned short &outEndAddr, std::wstring &errOut)
 {
@@ -227,6 +257,11 @@ bool LoadPrgBytesIntoMemory(mEmulator *emu, const unsigned char *data, size_t si
 	return true;
 }
 
+//    Function LoadPrgOrT64File
+//    Function Purpose: Opens a .PRG or .T64 file, extracts the first runnable PRG entry if T64, and loads it into C64 RAM
+//    Function Inputs: emu - target emulator; path - path to the PRG or T64 file
+//    Function Output: outLoadAddr/outEndAddr - loaded range; loadedName - filename or T64 entry title; errOut - error message on failure; returns true on success
+//    Error handling: Validates file open, size (3 B..4 MB), read completeness, T64 header/entry bounds, and delegates RAM bounds checks
 bool LoadPrgOrT64File(mEmulator *emu, const std::wstring &path,
 	unsigned short &outLoadAddr, unsigned short &outEndAddr,
 	std::wstring &loadedName, std::wstring &errOut)
@@ -326,6 +361,9 @@ bool LoadPrgOrT64File(mEmulator *emu, const std::wstring &path,
 }
 
 
+//    Function mDatasette::SaveState
+//    Function Purpose: Serializes datasette attachment state, position, countdown, filename, and raw TAP payload into a binary blob
+//    Function Output: out - cleared and filled with serialized datasette bytes
 void mDatasette::SaveState(std::vector<uint8_t> &out) const
 {
 	out.clear();
@@ -368,6 +406,11 @@ void mDatasette::SaveState(std::vector<uint8_t> &out) const
 	}
 }
 
+//    Function mDatasette::LoadState
+//    Function Purpose: Deserializes datasette state and TAP data from a binary blob, validating bounds before committing
+//    Function Inputs: data - serialized buffer; size - buffer size in bytes
+//    Function Output: true if restored successfully; false on malformed input
+//    Error handling: Rejects null, truncated, or oversized name/TAP lengths without mutating live datasette state
 bool mDatasette::LoadState(const uint8_t *data, size_t size)
 {
 	if (data == nullptr || size < 1u)

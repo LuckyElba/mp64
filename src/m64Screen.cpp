@@ -57,6 +57,10 @@ namespace
 	typedef HRESULT (WINAPI *PFN_D2D1CreateFactory)(
 		D2D1_FACTORY_TYPE, REFIID, const D2D1_FACTORY_OPTIONS *, void **);
 
+	//    Function ColorRefToBgra32
+	//    Function Purpose: Converts a Win32 COLORREF (0x00BBGGRR) palette color to Direct2D BGRA32 (0xAARRGGBB)
+	//    Function Inputs: c - COLORREF input value
+	//    Function Output: Opaque 32-bit BGRA pixel value
 	inline unsigned int ColorRefToBgra32(COLORREF c)
 	{
 		unsigned int rgb = static_cast<unsigned int>(c);
@@ -66,6 +70,10 @@ namespace
 		return 0xFF000000u | (r << 16) | (g << 8) | b;
 	}
 
+	//    Function WriteGlyphRow32
+	//    Function Purpose: Expands an 8-bit monochrome glyph row into 8 BGRA32 pixels using fg and bg colors
+	//    Function Inputs: bits - 8-bit row bitmap; fg/bg - foreground and background colors
+	//    Function Output: dst - writes 8 consecutive BGRA32 pixels
 	inline void WriteGlyphRow32(unsigned int *dst, unsigned char bits, unsigned int fg, unsigned int bg)
 	{
 		dst[0] = (bits & 0x80) ? fg : bg;
@@ -78,6 +86,10 @@ namespace
 		dst[7] = (bits & 0x01) ? fg : bg;
 	}
 
+	//    Function ReadVicCharByte
+	//    Function Purpose: Fetches one character glyph row byte from the active VIC-II bank or character ROM shadow
+	//    Function Inputs: emu - emulator instance; vicBankBase - 16KB VIC bank; charOffset - charset offset; glyphIndex - screen code; yy - row (0..7)
+	//    Function Output: 8-bit character bitmap row
 	inline unsigned char ReadVicCharByte(const mEmulator *emu, unsigned short vicBankBase,
 		unsigned short charOffset, unsigned char glyphIndex, int yy)
 	{
@@ -90,6 +102,10 @@ namespace
 		return emu->mem64[static_cast<unsigned short>(vicBankBase + bankAddr)];
 	}
 
+	//    Function WriteHiresSpan32
+	//    Function Purpose: Draws an 8-pixel high-resolution character/bitmap span into the scanline pixel and foreground collision buffers
+	//    Function Inputs: xStart - starting X coordinate; bits - 8-bit pattern; fgCol/bgCol - pixel colors
+	//    Function Output: dstRow/fgRow - clipped pixel and foreground mask buffers (320px wide)
 	inline void WriteHiresSpan32(unsigned int *dstRow, unsigned char *fgRow, int xStart,
 		unsigned char bits, unsigned int fgCol, unsigned int bgCol)
 	{
@@ -103,6 +119,10 @@ namespace
 		}
 	}
 
+	//    Function WriteMulticolorSpan32
+	//    Function Purpose: Draws a 4-double-pixel multicolor span into the scanline pixel and foreground collision buffers
+	//    Function Inputs: xStart - starting X coordinate; bits - 8-bit pattern; colors - 4-entry multicolor palette
+	//    Function Output: dstRow/fgRow - clipped pixel and foreground mask buffers (320px wide)
 	inline void WriteMulticolorSpan32(unsigned int *dstRow, unsigned char *fgRow, int xStart,
 		unsigned char bits, const unsigned int colors[4])
 	{
@@ -128,6 +148,8 @@ namespace
 } // namespace
 
 //---------------------------------------------------------------------------
+//    Function ScreenWindow::ScreenWindow
+//    Function Purpose: Initializes C64 BGRA palette, fills front/back buffers with default border/screen colors, and initializes Direct2D
 ScreenWindow::ScreenWindow()
 	: FHwnd(nullptr),
 	  FD2dModule(nullptr),
@@ -177,6 +199,8 @@ ScreenWindow::ScreenWindow()
 	InitDirect2D();
 }
 
+//    Function ScreenWindow::~ScreenWindow
+//    Function Purpose: Releases Direct2D device resources, destroys the window, frees factory, and unloads d2d1.dll
 ScreenWindow::~ScreenWindow()
 {
 	FDestroying = true;
@@ -198,6 +222,10 @@ ScreenWindow::~ScreenWindow()
 	}
 }
 
+//    Function ScreenWindow::Create
+//    Function Purpose: Registers the screen window class, creates a centered 768x576 client window, applies theme, and starts the refresh timer
+//    Function Inputs: nCmdShow - initial show command (unused)
+//    Function Output: true if window creation succeeded
 bool ScreenWindow::Create(int nCmdShow)
 {
 	(void)nCmdShow;
@@ -236,6 +264,8 @@ bool ScreenWindow::Create(int nCmdShow)
 	return true;
 }
 
+//    Function ScreenWindow::Show
+//    Function Purpose: Displays the screen window and posts WM_M64_AUTOSTART once to launch C64 boot automatically
 void ScreenWindow::Show()
 {
 	if (FHwnd == nullptr || !::IsWindow(FHwnd)) return;
@@ -282,6 +312,9 @@ bool ScreenWindow::IsFocused() const
 	return FHwnd != nullptr && ::GetForegroundWindow() == FHwnd;
 }
 
+//    Function ScreenWindow::SetTimerEnabled
+//    Function Purpose: Starts or stops the 20ms frame presentation/controller polling timer
+//    Function Inputs: enabled - true to enable timer, false to stop it
 void ScreenWindow::SetTimerEnabled(bool enabled)
 {
 	FTimerEnabled = enabled;
@@ -296,6 +329,10 @@ void ScreenWindow::SetTimerEnabled(bool enabled)
 	}
 }
 
+//    Function ScreenWindow::WndProc
+//    Function Purpose: Static Win32 window procedure binding the ScreenWindow pointer on WM_NCCREATE and dispatching messages
+//    Function Inputs: hwnd/msg/wParam/lParam - standard Win32 message arguments
+//    Function Output: Message processing result
 LRESULT CALLBACK ScreenWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	ScreenWindow *self = nullptr;
@@ -317,6 +354,10 @@ LRESULT CALLBACK ScreenWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 	return ::DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+//    Function ScreenWindow::HandleMessage
+//    Function Purpose: Handles Direct2D paint/resize, frame timer, hotkeys (F9-F12/Alt+Enter), C64 keyboard input, context menu, theme changes, and shutdown
+//    Function Inputs: msg/wParam/lParam - Win32 message arguments
+//    Function Output: Message handling result
 LRESULT ScreenWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	switch (msg)
@@ -527,6 +568,9 @@ LRESULT ScreenWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 	return ::DefWindowProcW(FHwnd, msg, wParam, lParam);
 }
 
+//    Function ScreenWindow::InitDirect2D
+//    Function Purpose: Dynamically loads d2d1.dll and creates the single-threaded ID2D1Factory instance
+//    Function Output: true if factory is available
 bool ScreenWindow::InitDirect2D()
 {
 	if (FD2dFactory != nullptr) return true;
@@ -543,6 +587,8 @@ bool ScreenWindow::InitDirect2D()
 	return SUCCEEDED(hr) && FD2dFactory != nullptr;
 }
 
+//    Function ScreenWindow::DiscardDeviceResources
+//    Function Purpose: Releases the Direct2D bitmap and HWND render target and resets cached target dimensions
 void ScreenWindow::DiscardDeviceResources()
 {
 	if (FBitmap != nullptr) { FBitmap->Release(); FBitmap = nullptr; }
@@ -551,6 +597,11 @@ void ScreenWindow::DiscardDeviceResources()
 	FTargetHeight = 0;
 }
 
+//    Function ScreenWindow::EnsureDeviceResources
+//    Function Purpose: Creates the Direct2D HWND render target and BGRA32 staging bitmap on demand when missing or invalidated
+//    Function Inputs: width/height - target client area dimensions in pixels
+//    Function Output: true if render target and bitmap are ready
+//    Error handling: Calls DiscardDeviceResources and returns false on creation failures
 bool ScreenWindow::EnsureDeviceResources(unsigned int width, unsigned int height)
 {
 	if (FD2dFactory == nullptr && !InitDirect2D()) return false;
@@ -611,6 +662,9 @@ bool ScreenWindow::EnsureDeviceResources(unsigned int width, unsigned int height
 	return true;
 }
 
+//    Function ScreenWindow::PresentFrame
+//    Function Purpose: Uploads dirty framebuffer pixels and draws the aspect-preserving nearest-neighbor scaled C64 image via Direct2D
+//    Error handling: Handles render target resizing and discards device resources on D2DERR_RECREATE_TARGET
 void ScreenWindow::PresentFrame()
 {
 	if (!IsVisible() || FDestroying) return;
@@ -673,6 +727,8 @@ void ScreenWindow::PresentFrame()
 	}
 }
 
+//    Function ScreenWindow::TestFont
+//    Function Purpose: Renders a diagnostic grid of character ROM glyphs across the top rows of the framebuffer
 void ScreenWindow::TestFont()
 {
 	const unsigned int borderCol = FPalette[InitialColour & 0x0F];
@@ -704,6 +760,9 @@ void ScreenWindow::TestFont()
 	if (IsVisible()) PresentFrame();
 }
 
+//    Function ScreenWindow::RenderScanline
+//    Function Purpose: Renders one full C64 scanline (text/bitmap/ECM/MCM, sprites, priority, border, and optional collisions) into FBackBuffer
+//    Function Inputs: rasterLine - VIC-II raster line number; detectCollisions - true to update $D01E/$D01F and raise collision IRQs
 void ScreenWindow::RenderScanline(int rasterLine, bool detectCollisions)
 {
 	if (Emu == nullptr) return;
@@ -933,6 +992,8 @@ void ScreenWindow::RenderScanline(int rasterLine, bool detectCollisions)
 	}
 }
 
+//    Function ScreenWindow::CommitScanlineFrame
+//    Function Purpose: Copies the completed FBackBuffer into FFrameBuffer, marks the Direct2D bitmap dirty, and refreshes cached color values
 void ScreenWindow::CommitScanlineFrame()
 {
 	std::memcpy(FFrameBuffer, FBackBuffer, sizeof(FFrameBuffer));
@@ -952,6 +1013,9 @@ void ScreenWindow::ResetScanlineFrame()
 	FHasScanlineFrame = false;
 }
 
+//    Function ScreenWindow::SetVideoStandard
+//    Function Purpose: Updates visible raster range and height for PAL or NTSC display and invalidates the window
+//    Function Inputs: mode - target VideoStandard (PAL or NTSC)
 void ScreenWindow::SetVideoStandard(VideoStandard mode)
 {
 	if (mode == VideoStandard::NTSC)
@@ -971,6 +1035,8 @@ void ScreenWindow::SetVideoStandard(VideoStandard mode)
 	}
 }
 
+//    Function ScreenWindow::UpdateScreen
+//    Function Purpose: Renders all visible scanlines into the framebuffer without collision updates and presents immediately
 void ScreenWindow::UpdateScreen()
 {
 	if (Emu == nullptr) return;
@@ -989,6 +1055,9 @@ void ScreenWindow::UpdateScreen()
 	PresentFrame();
 }
 
+//    Function ScreenWindow::DrawCharToScreen
+//    Function Purpose: Draws a single 8-bit character row byte at text column x and pixel line y into FFrameBuffer
+//    Function Inputs: x - character column (0..39); y - pixel row (0..199); c - 8-bit glyph row bitmap
 void ScreenWindow::DrawCharToScreen(int x, int y, unsigned char c)
 {
 	if (x < 0 || x >= 40 || y < 0 || y >= C64Height) return;
@@ -997,6 +1066,8 @@ void ScreenWindow::DrawCharToScreen(int x, int y, unsigned char c)
 	FBitmapDirty = true;
 }
 
+//    Function ScreenWindow::SetScreenInitial
+//    Function Purpose: Fills the outer PAL border area of FFrameBuffer with the active VIC-II border color and requests redraw
 void ScreenWindow::SetScreenInitial()
 {
 	if (Emu != nullptr)
@@ -1028,6 +1099,8 @@ void ScreenWindow::RefocusScreen()
 	if (IsVisible()) Focus();
 }
 
+//    Function ScreenWindow::ToggleDebugForm
+//    Function Purpose: Shows/focuses or hides the Debug main window while keeping keyboard state clean
 void ScreenWindow::ToggleDebugForm()
 {
 	if (mainform == nullptr) return;
@@ -1044,6 +1117,9 @@ void ScreenWindow::ToggleDebugForm()
 	}
 }
 
+//    Function ScreenWindow::SetFullscreen
+//    Function Purpose: Toggles borderless monitor-spanning fullscreen mode, saving and restoring window style and placement
+//    Function Inputs: fullscreen - true to enter fullscreen, false to restore windowed mode
 void ScreenWindow::SetFullscreen(bool fullscreen)
 {
 	if (FHwnd == nullptr || !::IsWindow(FHwnd) || FFullscreen == fullscreen)
@@ -1100,11 +1176,16 @@ void ScreenWindow::SetFullscreen(bool fullscreen)
 	}
 }
 
+//    Function ScreenWindow::ToggleFullscreen
+//    Function Purpose: Switches between windowed and borderless fullscreen display modes
 void ScreenWindow::ToggleFullscreen()
 {
 	SetFullscreen(!FFullscreen);
 }
 
+//    Function ScreenWindow::ShowContextMenu
+//    Function Purpose: Builds and displays the right-click popup menu reflecting current disk, cart, tape, video, SID, theme, and run states
+//    Function Inputs: screenX/screenY - screen-space menu anchor coordinates
 void ScreenWindow::ShowContextMenu(int screenX, int screenY)
 {
 	ReleaseAllC64Keys();
@@ -1191,6 +1272,9 @@ void ScreenWindow::ShowContextMenu(int screenX, int screenY)
 	::DestroyMenu(menu);
 }
 
+//    Function ScreenWindow::OnContextCommand
+//    Function Purpose: Dispatches right-click context menu item IDs to the corresponding DebugMainWindow, theme, or window handlers
+//    Function Inputs: id - selected popup menu command ID
 void ScreenWindow::OnContextCommand(WORD id)
 {
 	switch (id)

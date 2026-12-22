@@ -6,12 +6,16 @@
 #define uchar unsigned char
 
 #pragma pack(push, 1)
+//    Data Structure mSpriteXY
+//    Purpose: Packed X/Y coordinate pair for a single VIC-II hardware sprite ($D000-$D00F)
 struct mSpriteXY
 {
 	uchar X;
 	uchar Y;
 };
 
+//    Data Structure mVic2
+//    Purpose: Packed register map mirroring the MOS 6569/6567 VIC-II I/O space ($D000-$D030; exact size 0x31 bytes)
 struct mVic2
 {
 	mSpriteXY Sprite[8];  // $D000 - $D00F (16 bytes)
@@ -74,6 +78,8 @@ constexpr int VIC_BADLINE_STOLEN_CYCLES      = 40;
 constexpr double C64_PAL_PHI2_HZ             = 985248.0;
 constexpr double C64_NTSC_PHI2_HZ            = 1022727.0;
 
+//    Data Structure VideoStandard
+//    Purpose: Selects PAL or NTSC video timing, raster dimensions, and system PHI2 clock rate
 enum class VideoStandard : unsigned char
 {
 	PAL = 0,
@@ -90,6 +96,8 @@ constexpr unsigned char VIC_IRQ_ENABLE_UNUSED_MASK = 0xF0;
 
 class mEmulator;
 
+//    Data Structure mVicState
+//    Purpose: Internal cycle-exact VIC-II pipeline state covering counters, badlines, borders, shift registers, sprites, and light pen
 struct mVicState
 {
 	int Cycle;

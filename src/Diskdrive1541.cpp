@@ -19,6 +19,10 @@ namespace
 {
 	const wchar_t *kDiskDlgClass = L"mp64_DiskDrive1541Dlg";
 
+	//    Function ToLowerW
+	//    Function Purpose: Returns a lowercase copy of a wide string
+	//    Function Inputs: s - input wide string
+	//    Function Output: Lowercased wide string
 	std::wstring ToLowerW(std::wstring s)
 	{
 		for (wchar_t &c : s)
@@ -28,6 +32,10 @@ namespace
 		return s;
 	}
 
+	//    Function ToUpperW
+	//    Function Purpose: Returns an uppercase copy of a wide string
+	//    Function Inputs: s - input wide string
+	//    Function Output: Uppercased wide string
 	std::wstring ToUpperW(std::wstring s)
 	{
 		for (wchar_t &c : s)
@@ -37,6 +45,10 @@ namespace
 		return s;
 	}
 
+	//    Function TrimPathInput
+	//    Function Purpose: Strips leading/trailing whitespace and surrounding double quotes from a typed path string
+	//    Function Inputs: s - raw path text from the edit box
+	//    Function Output: Trimmed path string
 	std::wstring TrimPathInput(std::wstring s)
 	{
 		auto isTrim = [](wchar_t c) { return std::iswspace(c) != 0; };
@@ -51,6 +63,10 @@ namespace
 		return s;
 	}
 
+	//    Function FormatFileSize
+	//    Function Purpose: Formats a byte count into a human-readable KB/MB/GB size label
+	//    Function Inputs: bytes - file size in bytes
+	//    Function Output: Formatted wide size string
 	std::wstring FormatFileSize(unsigned long long bytes)
 	{
 		if (bytes < 1024ull)
@@ -71,6 +87,10 @@ namespace
 		return AppHost::FormatWPrintf(L"%.2f GB", gb);
 	}
 
+	//    Function GetShellIconIndex
+	//    Function Purpose: Retrieves the Windows shell small icon index for a folder or filename extension
+	//    Function Inputs: name - filename; isDir - true if directory
+	//    Function Output: System image list icon index (0 on lookup failure)
 	int GetShellIconIndex(const std::wstring &name, bool isDir)
 	{
 		SHFILEINFOW sfi = {};
@@ -84,6 +104,10 @@ namespace
 		return 0;
 	}
 
+	//    Function GetTypeLabel
+	//    Function Purpose: Generates a friendly display label for the ListView Type column (Folder, D64/G64 Disk Image, etc.)
+	//    Function Inputs: name - item filename; isDir/isParent - item classification flags
+	//    Function Output: Wide display label string
 	std::wstring GetTypeLabel(const std::wstring &name, bool isDir, bool isParent)
 	{
 		if (isParent) return L"Parent Folder";
@@ -98,6 +122,8 @@ namespace
 	}
 }
 
+//    Function DiskDriveDialog::DiskDriveDialog
+//    Function Purpose: Initializes all dialog control handles, fonts, and modal result state to defaults
 DiskDriveDialog::DiskDriveDialog()
 	: FParent(nullptr),
 	  FHwnd(nullptr),
@@ -119,6 +145,8 @@ DiskDriveDialog::DiskDriveDialog()
 {
 }
 
+//    Function DiskDriveDialog::~DiskDriveDialog
+//    Function Purpose: Destroys the dialog window if still valid and frees all allocated GDI font objects
 DiskDriveDialog::~DiskDriveDialog()
 {
 	if (FHwnd != nullptr && ::IsWindow(FHwnd))
@@ -143,11 +171,17 @@ DiskDriveDialog::~DiskDriveDialog()
 	}
 }
 
+//    Function DiskDriveDialog::GetSettingsIniPath
+//    Function Purpose: Computes the path to mp64.ini next to the executable for persisting the last disk folder
+//    Function Output: Full wide path to mp64.ini
 std::wstring DiskDriveDialog::GetSettingsIniPath() const
 {
 	return (AppHost::GetExeDir() / L"mp64.ini").wstring();
 }
 
+//    Function DiskDriveDialog::Create
+//    Function Purpose: Registers the dialog window class, creates the DPI-scaled browser window, and applies icons and theme
+//    Function Inputs: owner - parent window handle
 void DiskDriveDialog::Create(HWND owner)
 {
 	FParent = owner;
@@ -177,6 +211,10 @@ void DiskDriveDialog::Create(HWND owner)
 	AppHost::ApplyWindowTheme(FHwnd);
 }
 
+//    Function DiskDriveDialog::WndProc
+//    Function Purpose: Static Win32 window procedure that binds the DiskDriveDialog pointer on WM_NCCREATE and dispatches messages
+//    Function Inputs: hwnd/msg/wParam/lParam - standard Win32 message parameters
+//    Function Output: Message processing result
 LRESULT CALLBACK DiskDriveDialog::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	DiskDriveDialog *self = nullptr;
@@ -198,6 +236,10 @@ LRESULT CALLBACK DiskDriveDialog::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LP
 	return ::DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+//    Function DiskDriveDialog::HandleMessage
+//    Function Purpose: Handles child control creation, resizing, theming, ListView notifications, and command buttons for the disk browser
+//    Function Inputs: msg/wParam/lParam - Win32 message arguments
+//    Function Output: Message handling result
 LRESULT DiskDriveDialog::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	switch (msg)
@@ -423,6 +465,9 @@ LRESULT DiskDriveDialog::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 	return ::DefWindowProcW(FHwnd, msg, wParam, lParam);
 }
 
+//    Function DiskDriveDialog::UpdateColumnWidths
+//    Function Purpose: Resizes the Name, Type, and Size columns proportionally to fit the ListView client width
+//    Function Inputs: listWidth - current ListView pixel width
 void DiskDriveDialog::UpdateColumnWidths(int listWidth)
 {
 	if (FListView == nullptr || listWidth <= 0)
@@ -441,6 +486,9 @@ void DiskDriveDialog::UpdateColumnWidths(int listWidth)
 	ListView_SetColumnWidth(FListView, 2, sizeW);
 }
 
+//    Function DiskDriveDialog::LayoutControls
+//    Function Purpose: Positions and resizes toolbar buttons, path edit box, ListView, status label, checkbox, and action buttons for the client size
+//    Function Inputs: width/height - client area dimensions in pixels
 void DiskDriveDialog::LayoutControls(int width, int height)
 {
 	if (width <= 0 || height <= 0)
@@ -488,6 +536,8 @@ void DiskDriveDialog::LayoutControls(int width, int height)
 	::MoveWindow(FBtnCancel, std::max(pad + btnActW + pad, width - pad - btnActW), botY, btnActW, btnActH, TRUE);
 }
 
+//    Function DiskDriveDialog::OnPickFolder
+//    Function Purpose: Opens the system folder picker dialog and populates the browser with the chosen folder
 void DiskDriveDialog::OnPickFolder()
 {
 	std::wstring initDir = FSelectedFolder;
@@ -506,6 +556,8 @@ void DiskDriveDialog::OnPickFolder()
 	}
 }
 
+//    Function DiskDriveDialog::OnGoUp
+//    Function Purpose: Navigates the disk browser up one directory level from FSelectedFolder
 void DiskDriveDialog::OnGoUp()
 {
 	if (FSelectedFolder.empty())
@@ -524,6 +576,9 @@ void DiskDriveDialog::OnGoUp()
 	}
 }
 
+//    Function DiskDriveDialog::OnNavigateFromPathEdit
+//    Function Purpose: Navigates to the directory or selects the .D64/.G64 image typed into the path edit box
+//    Error handling: Beeps and shows a status message if the path is empty or does not exist
 void DiskDriveDialog::OnNavigateFromPathEdit()
 {
 	if (FPathEdit == nullptr)
@@ -580,6 +635,8 @@ void DiskDriveDialog::OnNavigateFromPathEdit()
 	}
 }
 
+//    Function DiskDriveDialog::EnsureDefaultFolder
+//    Function Purpose: Resolves and populates the initial folder from current selection, mp64.ini, default games path, CWD, or executable directory
 void DiskDriveDialog::EnsureDefaultFolder()
 {
 	std::error_code ec;
@@ -616,6 +673,10 @@ void DiskDriveDialog::EnsureDefaultFolder()
 	}
 }
 
+//    Function DiskDriveDialog::PopulateFiles
+//    Function Purpose: Scans folderPath for subdirectories and disk images (or all files), sorts them, populates the ListView, and updates status text
+//    Function Inputs: folderPath - directory path to enumerate
+//    Error handling: Uses std::error_code and skip_permission_denied; displays status notice if folder is missing or empty
 void DiskDriveDialog::PopulateFiles(const std::wstring &folderPath)
 {
 	std::error_code ec;
@@ -802,6 +863,8 @@ void DiskDriveDialog::PopulateFiles(const std::wstring &folderPath)
 	UpdateSelectionUi();
 }
 
+//    Function DiskDriveDialog::UpdateSelectionUi
+//    Function Purpose: Updates the primary button text ("Open Folder" / "Attach Disc") and enabled state based on the selected ListView item
 void DiskDriveDialog::UpdateSelectionUi()
 {
 	if (FBtnAttach == nullptr)
@@ -833,6 +896,8 @@ void DiskDriveDialog::UpdateSelectionUi()
 	::EnableWindow(FBtnAttach, FALSE);
 }
 
+//    Function DiskDriveDialog::OnActivateSelected
+//    Function Purpose: Opens the selected directory or confirms selection of the selected disk image and closes the modal loop
 void DiskDriveDialog::OnActivateSelected()
 {
 	if (FListView == nullptr)
@@ -858,6 +923,11 @@ void DiskDriveDialog::OnActivateSelected()
 	}
 }
 
+//    Function DiskDriveDialog::ShowModal
+//    Function Purpose: Centers and shows the disk browser modally over owner, running a nested message loop until Attach or Cancel
+//    Function Inputs: owner - parent window handle to disable while modal
+//    Function Output: IDOK if a disk image was selected (stored in SelectedFile), or IDCANCEL
+//    Error handling: Creates the window if needed, requests app termination on WM_QUIT, and always re-enables owner on exit
 int DiskDriveDialog::ShowModal(HWND owner)
 {
 	if (FHwnd == nullptr || !::IsWindow(FHwnd))
@@ -957,6 +1027,10 @@ int DiskDriveDialog::ShowModal(HWND owner)
 //---------------------------------------------------------------------------
 namespace
 {
+//    Function SanitizeDisplayChar
+//    Function Purpose: Replaces null bytes (and optionally shifted spaces 0xA0) with ASCII space (0x20) for directory listing display
+//    Function Inputs: ch - PETSCII byte; mapA0ToSpace - true to convert 0xA0 padding to space
+//    Function Output: Sanitized display character byte
 inline unsigned char SanitizeDisplayChar(unsigned char ch, bool mapA0ToSpace)
 {
 	if (ch == 0x00 || (mapA0ToSpace && ch == 0xA0))
@@ -966,6 +1040,10 @@ inline unsigned char SanitizeDisplayChar(unsigned char ch, bool mapA0ToSpace)
 	return ch;
 }
 
+//    Function UpperAscii
+//    Function Purpose: Returns an ASCII-uppercased copy of a string
+//    Function Inputs: s - source string
+//    Function Output: Uppercased string
 std::string UpperAscii(const std::string &s)
 {
 	std::string out = s;
@@ -976,6 +1054,10 @@ std::string UpperAscii(const std::string &s)
 	return out;
 }
 
+//    Function StripDrivePrefix
+//    Function Purpose: Strips optional CBM DOS drive prefixes ("0:", "1:", or ":") from a filename or pattern
+//    Function Inputs: s - raw filename/pattern string
+//    Function Output: Filename without leading drive specifier
 std::string StripDrivePrefix(const std::string &s)
 {
 	std::string out = s;
@@ -990,6 +1072,10 @@ std::string StripDrivePrefix(const std::string &s)
 	return out;
 }
 
+//    Function ExactPetsciiMatch
+//    Function Purpose: Performs an exact byte-for-byte comparison between a D64 directory entry name and a candidate name
+//    Function Inputs: entry - D64 directory entry; name - candidate PETSCII filename
+//    Function Output: true if lengths (capped at 16) and all bytes match
 bool ExactPetsciiMatch(const D64DirEntry &entry, const std::string &name)
 {
 	int cmpLen = static_cast<int>(std::min<size_t>(name.size(), 16u));
@@ -1008,6 +1094,9 @@ bool ExactPetsciiMatch(const D64DirEntry &entry, const std::string &name)
 }
 } // namespace
 //---------------------------------------------------------------------------
+//    Function Virtual1541::Virtual1541
+//    Function Purpose: Initializes the virtual 1541 drive with device number, idle IEC bus state, and default CBM DOS status string
+//    Function Inputs: deviceNumber - IEC bus device number (default 8)
 Virtual1541::Virtual1541(unsigned char deviceNumber)
 	: FDeviceNumber(deviceNumber),
 	  FDevClk(false),
@@ -1036,6 +1125,10 @@ Virtual1541::Virtual1541(unsigned char deviceNumber)
 	std::memset(FDosTypeRaw, 0xA0, sizeof(FDosTypeRaw));
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::SectorsPerTrack
+//    Function Purpose: Returns the number of 256-byte sectors on a given 1-based D64 track (1..40)
+//    Function Inputs: track - 1-based track number
+//    Function Output: Sector count (21, 19, 18, 17, or 0 if invalid)
 int Virtual1541::SectorsPerTrack(int track)
 {
 	if (track >= 1 && track <= 17)
@@ -1057,6 +1150,11 @@ int Virtual1541::SectorsPerTrack(int track)
 	return 0;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::SectorOffset
+//    Function Purpose: Computes the linear byte offset inside FImageData for a track/sector pair
+//    Function Inputs: track - 1-based track number; sector - 0-based sector number
+//    Function Output: Byte offset in FImageData, or -1 if out of bounds
+//    Error handling: Validates track, sector, and image buffer boundaries
 int Virtual1541::SectorOffset(int track, int sector) const
 {
 	if (track < 1 || track > FMaxTracks)
@@ -1082,6 +1180,10 @@ int Virtual1541::SectorOffset(int track, int sector) const
 	return byteOffset;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::ParseD64Locked
+//    Function Purpose: Parses D64 image geometry, BAM disk metadata/free block count, and directory chain into FEntries (caller holds FMutex)
+//    Function Output: errorOut - error description on failure; returns true if parsed successfully
+//    Error handling: Rejects unsupported image sizes, missing BAM sector, and guards against cyclic track/sector links
 bool Virtual1541::ParseD64Locked(std::wstring &errorOut)
 {
 	size_t sz = FImageData.size();
@@ -1184,6 +1286,11 @@ bool Virtual1541::ParseD64Locked(std::wstring &errorOut)
 	return true;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::MountImage
+//    Function Purpose: Loads a .D64 file from disk into memory and parses it atomically, preserving the prior image if parsing fails
+//    Function Inputs: filePath - path to the .D64 image
+//    Function Output: errorOut - descriptive error message on failure; returns true on success
+//    Error handling: Validates existence, open, size, read completeness, and rolls back prior disk state if ParseD64Locked fails
 bool Virtual1541::MountImage(const std::wstring &filePath, std::wstring &errorOut)
 {
 	errorOut = L"";
@@ -1254,6 +1361,8 @@ bool Virtual1541::MountImage(const std::wstring &filePath, std::wstring &errorOu
 	return true;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::EjectImage
+//    Function Purpose: Unmounts the current D64 image, resets all 16 channels, and sets status to 74 DRIVE NOT READY
 void Virtual1541::EjectImage()
 {
 	std::lock_guard<std::mutex> lock(FMutex);
@@ -1284,6 +1393,9 @@ std::wstring Virtual1541::GetMountedFilePath() const
 	return FMountedPath;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::GetDiskNameAscii
+//    Function Purpose: Converts the 16-byte raw PETSCII disk name to a trimmed printable ASCII string
+//    Function Output: Trimmed disk name string
 std::string Virtual1541::GetDiskNameAscii() const
 {
 	std::lock_guard<std::mutex> lock(FMutex);
@@ -1342,6 +1454,8 @@ void Virtual1541::SetBusOutputs(bool clkLow, bool dataLow)
 	FDevData.store(dataLow, std::memory_order_release);
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::ResetBus
+//    Function Purpose: Resets IEC bus state machine, open channels, pending filename/command buffers, and releases CLK/DATA outputs
 void Virtual1541::ResetBus()
 {
 	std::lock_guard<std::mutex> lock(FMutex);
@@ -1366,6 +1480,9 @@ void Virtual1541::ResetBus()
 	SetBusOutputs(false, false);
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::InitBusLines
+//    Function Purpose: Initializes cached C64 ATN/CLK/DATA line states and resets the IEC protocol and channels
+//    Function Inputs: c64Atn/c64Clk/c64Data - initial C64 IEC bus line states
 void Virtual1541::InitBusLines(bool c64Atn, bool c64Clk, bool c64Data)
 {
 	std::lock_guard<std::mutex> lock(FMutex);
@@ -1393,6 +1510,10 @@ void Virtual1541::InitBusLines(bool c64Atn, bool c64Clk, bool c64Data)
 	SetBusOutputs(false, false);
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::MatchPetsciiWildcard
+//    Function Purpose: Matches a raw PETSCII filename against a CBM DOS pattern supporting '*' and '?' wildcards
+//    Function Inputs: rawName - entry PETSCII bytes; nameLen - length of rawName; pattern - wildcard pattern
+//    Function Output: true if the filename matches pattern
 bool Virtual1541::MatchPetsciiWildcard(const unsigned char *rawName, int nameLen, const std::string &pattern)
 {
 	size_t pi = 0;
@@ -1418,6 +1539,10 @@ bool Virtual1541::MatchPetsciiWildcard(const unsigned char *rawName, int nameLen
 	return ni == nameLen;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::BuildDirectoryProgramLocked
+//    Function Purpose: Synthesizes a BASIC-loadable "$"" directory program listing (load address $0401) matching pattern (caller holds FMutex)
+//    Function Inputs: pattern - optional wildcard filter (empty lists all entries)
+//    Function Output: Byte vector containing the formatted directory PRG stream
 std::vector<unsigned char> Virtual1541::BuildDirectoryProgramLocked(const std::string &pattern) const
 {
 	std::vector<unsigned char> out;
@@ -1519,6 +1644,11 @@ std::vector<unsigned char> Virtual1541::BuildDirectoryProgramLocked(const std::s
 	return out;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::ReadFileChainLocked
+//    Function Purpose: Follows track/sector links starting at startTrack/startSector to extract a file's payload bytes (caller holds FMutex)
+//    Function Inputs: startTrack/startSector - starting sector of the file chain
+//    Function Output: Concatenated file payload bytes
+//    Error handling: Stops safely on out-of-range sectors or cyclic links
 std::vector<unsigned char> Virtual1541::ReadFileChainLocked(unsigned char startTrack, unsigned char startSector) const
 {
 	std::vector<unsigned char> data;
@@ -1565,6 +1695,11 @@ std::vector<unsigned char> Virtual1541::ReadFileChainLocked(unsigned char startT
 	return data;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::IsSectorFreeLocked
+//    Function Purpose: Checks the D64 Block Availability Map (track 18 sector 0) to test whether a sector is free (caller holds FMutex)
+//    Function Inputs: track/sector - target sector coordinates
+//    Function Output: true if the sector is marked free in the BAM
+//    Error handling: Returns false for invalid track/sector or missing BAM
 bool Virtual1541::IsSectorFreeLocked(int track, int sector) const
 {
 	if (track < 1 || track > 35)
@@ -1587,6 +1722,9 @@ bool Virtual1541::IsSectorFreeLocked(int track, int sector) const
 	return (FImageData[byteIdx] & mask) != 0;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::SetSectorAllocatedLocked
+//    Function Purpose: Marks a sector allocated or free in the D64 BAM bitmap and updates the track free-sector counter (caller holds FMutex)
+//    Function Inputs: track/sector - target sector; allocated - true to allocate, false to free
 void Virtual1541::SetSectorAllocatedLocked(int track, int sector, bool allocated)
 {
 	if (track < 1 || track > 35)
@@ -1622,6 +1760,10 @@ void Virtual1541::SetSectorAllocatedLocked(int track, int sector, bool allocated
 	}
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::AllocateDataSectorLocked
+//    Function Purpose: Finds and allocates the next free data sector using 1541 interleave (+10) or expanding outward from track 18 (caller holds FMutex)
+//    Function Inputs: lastTrack/lastSector - previous allocation hint (updated on success)
+//    Function Output: outTrack/outSector - allocated coordinates; returns true if a sector was allocated
 bool Virtual1541::AllocateDataSectorLocked(int &lastTrack, int &lastSector, int &outTrack, int &outSector)
 {
 	int bamOff = SectorOffset(18, 0);
@@ -1680,6 +1822,10 @@ bool Virtual1541::AllocateDataSectorLocked(int &lastTrack, int &lastSector, int 
 	return false;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::FreeFileChainLocked
+//    Function Purpose: Walks a file's track/sector chain and marks every sector free in the BAM (caller holds FMutex)
+//    Function Inputs: startTrack/startSector - first sector of the chain to free
+//    Error handling: Guards against out-of-range sectors and link cycles
 void Virtual1541::FreeFileChainLocked(unsigned char startTrack, unsigned char startSector)
 {
 	bool visited[41][22] = {};
@@ -1711,6 +1857,9 @@ void Virtual1541::FreeFileChainLocked(unsigned char startTrack, unsigned char st
 	}
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::FindOrAllocDirSlotLocked
+//    Function Purpose: Finds a free 32-byte directory entry slot on track 18, allocating and linking a new directory sector if needed (caller holds FMutex)
+//    Function Output: Byte offset in FImageData of the free entry slot, or -1 if directory is full
 int Virtual1541::FindOrAllocDirSlotLocked()
 {
 	int bamOff = SectorOffset(18, 0);
@@ -1783,6 +1932,10 @@ int Virtual1541::FindOrAllocDirSlotLocked()
 	return -1;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::SaveImageToDiskLocked
+//    Function Purpose: Writes the in-memory FImageData back to the mounted .D64 file on disk (caller holds FMutex)
+//    Function Output: errorOut - error description on failure; returns true on success
+//    Error handling: Checks empty path/buffer, stream open, and write status
 bool Virtual1541::SaveImageToDiskLocked(std::wstring &errorOut) const
 {
 	errorOut = L"";
@@ -1806,6 +1959,11 @@ bool Virtual1541::SaveImageToDiskLocked(std::wstring &errorOut) const
 	return true;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::CommitWriteChannelLocked
+//    Function Purpose: Writes a buffered write-channel file into the D64 image (handling @: replace), updates directory/BAM, and saves to disk (caller holds FMutex)
+//    Function Inputs: ch - open write ChannelState
+//    Function Output: logMsg - status log message; returns true if saved successfully
+//    Error handling: Backs up FImageData and rolls back on disk full, directory full, file exists, or write-protect errors
 bool Virtual1541::CommitWriteChannelLocked(ChannelState &ch, std::string &logMsg)
 {
 	if (!FDiskMounted)
@@ -1947,6 +2105,11 @@ bool Virtual1541::CommitWriteChannelLocked(ChannelState &ch, std::string &logMsg
 	return true;
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::ScratchFilesLocked
+//    Function Purpose: Implements CBM DOS SCRATCH (S:): frees chains and marks matching unlocked directory entries deleted, then persists to disk (caller holds FMutex)
+//    Function Inputs: pattern - wildcard filename pattern
+//    Function Output: logMsg - operation log message
+//    Error handling: Sets DOS error status and rolls back image on write failure
 void Virtual1541::ScratchFilesLocked(const std::string &pattern, std::string &logMsg)
 {
 	if (!FDiskMounted)
@@ -2007,6 +2170,11 @@ void Virtual1541::ScratchFilesLocked(const std::string &pattern, std::string &lo
 	logMsg = AppHost::FormatPrintf("1541 SCRATCH \"%s\" -> %d file(s)", pat.c_str(), scratched);
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::RenameFileLocked
+//    Function Purpose: Implements CBM DOS RENAME (R:new=old): validates names, updates directory entry bytes, and persists to disk (caller holds FMutex)
+//    Function Inputs: spec - "new=old" rename specification string
+//    Function Output: logMsg - operation log message
+//    Error handling: Rejects syntax errors, wildcards, existing targets, missing sources, and rolls back on disk write error
 void Virtual1541::RenameFileLocked(const std::string &spec, std::string &logMsg)
 {
 	if (!FDiskMounted)
@@ -2080,6 +2248,10 @@ void Virtual1541::RenameFileLocked(const std::string &spec, std::string &logMsg)
 	logMsg = AppHost::FormatPrintf("1541 RENAME \"%s\" -> \"%s\"", oldName.c_str(), newName.c_str());
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::ExecuteCommandLocked
+//    Function Purpose: Parses and dispatches CBM DOS command channel 15 commands (I, UI/UJ, S/SCRATCH, R/RENAME) (caller holds FMutex)
+//    Function Inputs: cmd - raw command string received on channel 15
+//    Function Output: logMsg - receives command execution log message
 void Virtual1541::ExecuteCommandLocked(const std::string &cmd, std::string &logMsg)
 {
 	std::string trimmed = cmd;
@@ -2137,6 +2309,11 @@ void Virtual1541::ExecuteCommandLocked(const std::string &cmd, std::string &logM
 	}
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::OpenChannelLocked
+//    Function Purpose: Opens a CBM DOS channel (command ch15, directory "$", write/save channel, or file read channel) and sets DOS status (caller holds FMutex)
+//    Function Inputs: sa - secondary address (0..15); rawName - filename/command string
+//    Function Output: logMsg - receives open/error log message
+//    Error handling: Sets appropriate 1541 DOS errors (74, 33, 63, 62) on invalid state, syntax, duplicate, or missing files
 void Virtual1541::OpenChannelLocked(int sa, const std::string &rawName, std::string &logMsg)
 {
 	if (sa < 0 || sa > 15)
@@ -2353,6 +2530,10 @@ void Virtual1541::OpenChannelLocked(int sa, const std::string &rawName, std::str
 		sa, rawName.c_str(), static_cast<unsigned int>(FChannels[sa].buffer.size()));
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::CloseChannelLocked
+//    Function Purpose: Closes a secondary address channel (or all channels on sa==15), committing any open write buffers to disk (caller holds FMutex)
+//    Function Inputs: sa - secondary address (0..15)
+//    Function Output: logMsg - receives close/save log message
 void Virtual1541::CloseChannelLocked(int sa, std::string &logMsg)
 {
 	if (sa < 0 || sa > 15)
@@ -2391,6 +2572,9 @@ void Virtual1541::CloseChannelLocked(int sa, std::string &logMsg)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::PrepareTalkByteLocked
+//    Function Purpose: Loads the next byte (and EOI flag) from the current channel or DOS status buffer for IEC talk transmission (caller holds FMutex)
+//    Function Inputs: afterAck - reserved flag indicating post-ack continuation
 void Virtual1541::PrepareTalkByteLocked(bool afterAck)
 {
 	(void)afterAck;
@@ -2418,6 +2602,8 @@ void Virtual1541::PrepareTalkByteLocked(bool afterAck)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::BeginSendBitLocked
+//    Function Purpose: Drives CLK low and DATA to the inverted current bit value to begin transmitting one bit on the IEC bus (caller holds FMutex)
 void Virtual1541::BeginSendBitLocked()
 {
 	bool bitOne = ((FTalkByte >> FBitIndex) & 0x01) != 0;
@@ -2427,6 +2613,10 @@ void Virtual1541::BeginSendBitLocked()
 	SetBusOutputs(true, !bitOne);
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::OnByteReceivedLocked
+//    Function Purpose: Processes a fully received IEC byte (ATN commands: LISTEN/UNLISTEN/TALK/UNTALK/DATA/OPEN/CLOSE, or data payload) (caller holds FMutex)
+//    Function Inputs: byte - received byte; underAtn - true if received under ATN; eoi - EOI indicator
+//    Function Output: logMsg - receives DOS operation log messages
 void Virtual1541::OnByteReceivedLocked(unsigned char byte, bool underAtn, bool eoi, std::string &logMsg)
 {
 	(void)eoi;
@@ -2553,6 +2743,10 @@ void Virtual1541::OnByteReceivedLocked(unsigned char byte, bool underAtn, bool e
 	}
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::UpdateBusLines
+//    Function Purpose: Detects edges on C64 ATN/CLK/DATA IEC lines and advances the virtual 1541 receive/talk handshake state machine
+//    Function Inputs: c64Atn/c64Clk/c64Data - current active-low C64 IEC output states
+//    Function Output: logMsg - receives DOS/IEC log text
 void Virtual1541::UpdateBusLines(bool c64Atn, bool c64Clk, bool c64Data, std::string &logMsg)
 {
 	std::lock_guard<std::mutex> lock(FMutex);
@@ -2738,6 +2932,9 @@ void Virtual1541::UpdateBusLines(bool c64Atn, bool c64Clk, bool c64Data, std::st
 	}
 }
 //---------------------------------------------------------------------------
+//    Function Virtual1541::OnCpuPortARead
+//    Function Purpose: Steps timing-driven IEC handshake phases (EOI ack, reject ack, talk bit clock) counted by CPU polls of CIA2 Port A
+//    Function Output: logMsg - unused log buffer
 void Virtual1541::OnCpuPortARead(std::string &logMsg)
 {
 	(void)logMsg;

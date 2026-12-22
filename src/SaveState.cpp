@@ -19,6 +19,11 @@ namespace
 	constexpr uint32_t kStateVersion = 1u;
 	constexpr size_t kHeaderSize = 20u; // 8 magic + 4 version + 4 flags + 4 crc32
 
+	//    Function ComputeCrc32
+	//    Function Purpose: Computes a standard IEEE CRC-32 checksum over a byte buffer for save-state integrity verification
+	//    Function Inputs: data - input byte pointer; len - number of bytes to hash
+	//    Function Output: 32-bit CRC-32 checksum
+	//    Error handling: Returns CRC of empty input (~0xFFFFFFFF == 0) if data is null
 	uint32_t ComputeCrc32(const uint8_t *data, size_t len)
 	{
 		uint32_t crc = 0xFFFFFFFFu;
@@ -36,6 +41,9 @@ namespace
 		return ~crc;
 	}
 
+	//    Function WritePod
+	//    Function Purpose: Appends the raw bytes of a trivially copyable value to a serialization buffer
+	//    Function Inputs: buf - destination byte vector; val - value to serialize
 	template <typename T>
 	void WritePod(std::vector<uint8_t> &buf, const T &val)
 	{
@@ -43,12 +51,18 @@ namespace
 		buf.insert(buf.end(), p, p + sizeof(T));
 	}
 
+	//    Function WriteBool
+	//    Function Purpose: Serializes a boolean as a single byte (0 or 1)
+	//    Function Inputs: buf - destination byte vector; b - boolean value
 	inline void WriteBool(std::vector<uint8_t> &buf, bool b)
 	{
 		const uint8_t v = b ? 1u : 0u;
 		WritePod(buf, v);
 	}
 
+	//    Function WriteBlob
+	//    Function Purpose: Serializes a length-prefixed binary byte vector (32-bit length + raw bytes)
+	//    Function Inputs: buf - destination buffer; blob - bytes to append
 	inline void WriteBlob(std::vector<uint8_t> &buf, const std::vector<uint8_t> &blob)
 	{
 		const uint32_t len = static_cast<uint32_t>(blob.size());
@@ -59,6 +73,9 @@ namespace
 		}
 	}
 
+	//    Function WriteString
+	//    Function Purpose: Serializes a length-prefixed UTF-8/ASCII string (32-bit length + characters)
+	//    Function Inputs: buf - destination buffer; s - string to append
 	inline void WriteString(std::vector<uint8_t> &buf, const std::string &s)
 	{
 		const uint32_t len = static_cast<uint32_t>(s.size());
@@ -69,6 +86,11 @@ namespace
 		}
 	}
 
+	//    Function ReadPod
+	//    Function Purpose: Safely deserializes a trivially copyable value from a buffer and advances the read cursor
+	//    Function Inputs: data - source buffer; total - buffer size; pos - mutable read offset
+	//    Function Output: val - decoded value; returns true if enough bytes remain
+	//    Error handling: Returns false without modifying pos or val on buffer underrun
 	template <typename T>
 	bool ReadPod(const uint8_t *data, size_t total, size_t &pos, T &val)
 	{
@@ -81,6 +103,11 @@ namespace
 		return true;
 	}
 
+	//    Function ReadBool
+	//    Function Purpose: Safely reads a 1-byte boolean from a serialized buffer
+	//    Function Inputs: data - source buffer; total - buffer size; pos - mutable read offset
+	//    Function Output: outVal - decoded boolean; returns true on success
+	//    Error handling: Returns false if insufficient bytes remain
 	bool ReadBool(const uint8_t *data, size_t total, size_t &pos, bool &outVal)
 	{
 		uint8_t v = 0;
@@ -92,6 +119,11 @@ namespace
 		return true;
 	}
 
+	//    Function ReadBlob
+	//    Function Purpose: Safely reads a length-prefixed binary blob from a serialized buffer
+	//    Function Inputs: data - source buffer; total - buffer size; pos - mutable read offset; maxLen - maximum allowed blob size
+	//    Function Output: outBlob - extracted bytes; returns true on success
+	//    Error handling: Returns false if length exceeds maxLen or buffer bounds
 	bool ReadBlob(const uint8_t *data, size_t total, size_t &pos, std::vector<uint8_t> &outBlob, uint32_t maxLen = 64u * 1024u * 1024u)
 	{
 		uint32_t len = 0;
@@ -104,6 +136,11 @@ namespace
 		return true;
 	}
 
+	//    Function ReadString
+	//    Function Purpose: Safely reads a length-prefixed string (max 32 KB) from a serialized buffer
+	//    Function Inputs: data - source buffer; total - buffer size; pos - mutable read offset
+	//    Function Output: outStr - decoded string; returns true on success
+	//    Error handling: Returns false if length exceeds 32768 bytes or buffer bounds
 	bool ReadString(const uint8_t *data, size_t total, size_t &pos, std::string &outStr)
 	{
 		uint32_t len = 0;
@@ -116,6 +153,10 @@ namespace
 		return true;
 	}
 
+	//    Function ToLowerW
+	//    Function Purpose: Returns a lowercase copy of a wide string using towlower
+	//    Function Inputs: s - input wide string
+	//    Function Output: Lowercased wide string
 	std::wstring ToLowerW(std::wstring s)
 	{
 		for (wchar_t &c : s)
@@ -127,11 +168,19 @@ namespace
 } // namespace
 
 //---------------------------------------------------------------------------
+//    Function GetQuickSavePath
+//    Function Purpose: Builds the default quicksave.m64s file path next to the executable
+//    Function Output: Full path to the quicksave file
 std::wstring GetQuickSavePath()
 {
 	return (AppHost::GetExeDir() / L"quicksave.m64s").wstring();
 }
 
+//    Function SaveEmulatorState
+//    Function Purpose: Captures CPU, memory, VIC-II, SID, CIA1/CIA2, cartridge, datasette, and 1541 state into a CRC-protected MP64ST01 file written atomically via temp file
+//    Function Inputs: filePath - destination path; emu/c1/c2/v1541 - emulator and peripheral instances
+//    Function Output: errOut - descriptive error message on failure; returns true on success
+//    Error handling: Validates emu pointer and path, handles I/O/close errors, cleans up temp files, and falls back to copy+remove if atomic rename fails
 bool SaveEmulatorState(
 	const std::wstring &filePath,
 	mEmulator *emu,
@@ -282,6 +331,11 @@ bool SaveEmulatorState(
 	return true;
 }
 
+//    Function LoadEmulatorState
+//    Function Purpose: Validates header, version, and CRC-32 of a save state file, parses all sections into temporaries, and atomically commits them to the live emulator
+//    Function Inputs: filePath - source save file; emu/c1/c2/v1541 - target emulator and peripheral instances
+//    Function Output: outPendingCia - receives CIA blobs if c1/c2 are null; errOut - error message on failure; returns true on success
+//    Error handling: Rejects null emu, bad magic/version, CRC mismatch, or truncated sections without mutating live emulator state
 bool LoadEmulatorState(
 	const std::wstring &filePath,
 	mEmulator *emu,

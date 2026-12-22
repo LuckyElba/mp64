@@ -53,6 +53,8 @@ namespace AppHost
 	void ApplyWindowIcons(HWND hwnd);
 	void ShowAboutDialog(HWND owner);
 
+	//    Data Structure ThemeMode
+	//    Purpose: Selects automatic system-matched, forced Light, or forced Dark application UI theme
 	enum class ThemeMode : int
 	{
 		Auto = 0,
@@ -60,6 +62,8 @@ namespace AppHost
 		Dark = 2
 	};
 
+	//    Data Structure ThemeColors
+	//    Purpose: Bundles the active UI palette COLORREFs and cached GDI brushes for the current theme
 	struct ThemeColors
 	{
 		bool isDark = false;

@@ -15,6 +15,10 @@ const unsigned char kGcrEncode[16] = {
 
 const int kZoneByteCycles[4] = { 32, 30, 28, 26 };
 
+//    Function SectorsForTrack
+//    Function Purpose: Returns the standard Commodore 1541 sector count for a given 1-based track number
+//    Function Inputs: track - 1-based track number (1..42)
+//    Function Output: Sector count (21, 19, 18, 17, or 0 if out of range)
 inline int SectorsForTrack(int track)
 {
 	if (track >= 1  && track <= 17) return 21;
@@ -24,6 +28,10 @@ inline int SectorsForTrack(int track)
 	return 0;
 }
 
+//    Function DefaultZoneForTrack
+//    Function Purpose: Returns the default 1541 bitrate speed zone (0=outer slowest..3=inner fastest) for a track
+//    Function Inputs: track - 1-based track number
+//    Function Output: Speed zone index (0..3)
 inline unsigned char DefaultZoneForTrack(int track)
 {
 	if (track <= 17) return 3u;
@@ -33,6 +41,8 @@ inline unsigned char DefaultZoneForTrack(int track)
 }
 } // namespace
 
+//    Function True1541::True1541
+//    Function Purpose: Initializes the 1541 drive CPU, RAM/ROM, VIAs, IEC lines, and positions the head on track 18
 True1541::True1541()
 	: FRomLoaded(false),
 	  FPC(0xEAA0u),
@@ -67,6 +77,11 @@ True1541::True1541()
 	std::memset(FTrackZones, 0, sizeof(FTrackZones));
 }
 
+//    Function True1541::LoadRom
+//    Function Purpose: Loads a 16 KB (or upper 16 KB of a 32 KB) Commodore 1541 DOS ROM image and resets the drive
+//    Function Inputs: romPath - filesystem path to the 1541 ROM binary
+//    Function Output: true if ROM loaded successfully; false otherwise
+//    Error handling: Returns false on open failure, file smaller than 16 KB, or short read
 bool True1541::LoadRom(const std::wstring &romPath)
 {
 	FILE *fp = _wfopen(romPath.c_str(), L"rb");
@@ -97,6 +112,9 @@ bool True1541::LoadRom(const std::wstring &romPath)
 	return FRomLoaded;
 }
 
+//    Function True1541::ResetVia
+//    Function Purpose: Clears a 6522 VIA structure and initializes its Timer 1/2 counters and latches to 0xFFFF
+//    Function Inputs: via - reference to the Via6522 structure to reset
 void True1541::ResetVia(Via6522 &via)
 {
 	std::memset(&via, 0, sizeof(via));
@@ -106,6 +124,8 @@ void True1541::ResetVia(Via6522 &via)
 	via.t2l = 0xFFFFu;
 }
 
+//    Function True1541::Reset
+//    Function Purpose: Clears 1541 RAM, resets both VIAs, parks head at track 18, loads the 6502 reset vector, and refreshes IEC outputs
 void True1541::Reset()
 {
 	std::memset(FRam, 0, sizeof(FRam));
@@ -134,6 +154,8 @@ void True1541::Reset()
 	UpdateIecOutputs();
 }
 
+//    Function True1541::Unmount
+//    Function Purpose: Removes the mounted disk image, clears all 84 half-track GCR buffers, and resets sync/byte-ready flags
 void True1541::Unmount()
 {
 	FDiskMounted = false;
@@ -147,6 +169,10 @@ void True1541::Unmount()
 	FByteReady = false;
 }
 
+//    Function True1541::EncodeGcr4To5
+//    Function Purpose: Encodes 4 raw bytes (8 nibbles) into 5 Commodore 1541 GCR-encoded bytes (40 bits)
+//    Function Inputs: raw4 - 4 source data bytes
+//    Function Output: gcr5 - 5 encoded GCR bytes
 void True1541::EncodeGcr4To5(const unsigned char raw4[4], unsigned char gcr5[5])
 {
 	const unsigned char n0 = kGcrEncode[(raw4[0] >> 4) & 0x0Fu];
@@ -165,6 +191,10 @@ void True1541::EncodeGcr4To5(const unsigned char raw4[4], unsigned char gcr5[5])
 	gcr5[4] = static_cast<unsigned char>((n6 << 5) | n7);
 }
 
+//    Function True1541::BuildSectorGcr
+//    Function Purpose: Encodes one 256-byte sector with SYNC marks, header/data checksums, and gaps into GCR bytes appended to a track buffer
+//    Function Inputs: track/sector - 1-based track and 0-based sector; id0/id1 - disk ID bytes; sectorData - 256-byte payload
+//    Function Output: out - track byte vector receiving the appended GCR sector stream
 void True1541::BuildSectorGcr(int track, int sector, unsigned char id0, unsigned char id1,
 	const unsigned char sectorData[256], std::vector<unsigned char> &out)
 {
@@ -217,6 +247,11 @@ void True1541::BuildSectorGcr(int track, int sector, unsigned char id0, unsigned
 	for (int i = 0; i < 8; i++) out.push_back(0x55u);
 }
 
+//    Function True1541::MountD64
+//    Function Purpose: Reads a .D64 disk image (35 or 40 tracks), extracts the BAM disk ID, and synthesizes GCR half-tracks in memory
+//    Function Inputs: path - path to the .D64 image
+//    Function Output: errOut - error message on failure; returns true if mounted
+//    Error handling: Validates file open, minimum size (>= 174848 bytes), and read completeness
 bool True1541::MountD64(const std::wstring &path, std::wstring &errOut)
 {
 	errOut = L"";
@@ -290,6 +325,11 @@ bool True1541::MountD64(const std::wstring &path, std::wstring &errOut)
 	return true;
 }
 
+//    Function True1541::MountG64
+//    Function Purpose: Parses a GCR-1541 (.G64) image and loads raw GCR half-tracks and speed zone tables (read-only)
+//    Function Inputs: path - path to the .G64 image
+//    Function Output: errOut - error message on failure; returns true if mounted
+//    Error handling: Validates file open, size bounds, GCR-1541 signature, and header/track offset bounds
 bool True1541::MountG64(const std::wstring &path, std::wstring &errOut)
 {
 	errOut = L"";
@@ -365,6 +405,8 @@ bool True1541::MountG64(const std::wstring &path, std::wstring &errOut)
 	return true;
 }
 
+//    Function True1541::UpdateIecOutputs
+//    Function Purpose: Updates the 1541's open-collector CLK and DATA IEC output lines from VIA1 Port B and hardware ATN auto-ack XOR logic
 void True1541::UpdateIecOutputs()
 {
 	const bool atnAck = (FVia1.orb & FVia1.ddrb & 0x10u) != 0;
@@ -375,6 +417,9 @@ void True1541::UpdateIecOutputs()
 	FDevDataLow = viaData || (atnAck != FC64AtnLow);
 }
 
+//    Function True1541::SetC64IecLines
+//    Function Purpose: Updates incoming C64 ATN/CLK/DATA line states, fires VIA1 CA1 on ATN assertion edge, and refreshes IEC outputs
+//    Function Inputs: atnLow/clkLow/dataLow - active-low IEC bus line states driven by the C64
 void True1541::SetC64IecLines(bool atnLow, bool clkLow, bool dataLow)
 {
 	const bool prevAtn = FC64AtnLow;
@@ -390,6 +435,9 @@ void True1541::SetC64IecLines(bool atnLow, bool clkLow, bool dataLow)
 	UpdateIecOutputs();
 }
 
+//    Function True1541::UpdateViaIrqFlag
+//    Function Purpose: Recomputes bit 7 (master IRQ) of a VIA's IFR register from enabled pending interrupt flags
+//    Function Inputs: via - reference to the VIA to update
 void True1541::UpdateViaIrqFlag(Via6522 &via)
 {
 	if ((via.ifr & via.ier & 0x7Fu) != 0)
@@ -402,12 +450,19 @@ void True1541::UpdateViaIrqFlag(Via6522 &via)
 	}
 }
 
+//    Function True1541::AnyViaIrqAsserted
+//    Function Purpose: Checks whether either VIA1 or VIA2 is currently asserting the 1541 CPU IRQ line
+//    Function Output: true if any enabled interrupt flag is active on VIA1 or VIA2
 bool True1541::AnyViaIrqAsserted() const
 {
 	return ((FVia1.ifr & FVia1.ier & 0x7Fu) != 0) ||
 	       ((FVia2.ifr & FVia2.ier & 0x7Fu) != 0);
 }
 
+//    Function True1541::ReadVia
+//    Function Purpose: Reads a register ($00-$0F) from VIA1 (IEC bus) or VIA2 (drive head/sync/GCR byte), clearing side-effect flags
+//    Function Inputs: which - VIA selector (1 or 2); reg - register offset
+//    Function Output: Register value read
 unsigned char True1541::ReadVia(int which, unsigned char reg)
 {
 	Via6522 &via = (which == 1) ? FVia1 : FVia2;
@@ -485,6 +540,9 @@ unsigned char True1541::ReadVia(int which, unsigned char reg)
 	return 0xFFu;
 }
 
+//    Function True1541::WriteVia
+//    Function Purpose: Writes a register ($00-$0F) to VIA1 or VIA2, driving IEC outputs, stepper motor phase, spindle motor, speed zone, and GCR writes
+//    Function Inputs: which - VIA selector (1 or 2); reg - register offset; val - byte written
 void True1541::WriteVia(int which, unsigned char reg, unsigned char val)
 {
 	Via6522 &via = (which == 1) ? FVia1 : FVia2;
@@ -599,6 +657,9 @@ void True1541::WriteVia(int which, unsigned char reg, unsigned char val)
 	}
 }
 
+//    Function True1541::StepViaTimers
+//    Function Purpose: Advances Timer 1 (free-run/one-shot) and Timer 2 (one-shot) by one cycle for a 6522 VIA
+//    Function Inputs: via - VIA instance to tick; isVia1 - unused identifier flag
 void True1541::StepViaTimers(Via6522 &via, bool isVia1)
 {
 	(void)isVia1;
@@ -642,6 +703,8 @@ void True1541::StepViaTimers(Via6522 &via, bool isVia1)
 	}
 }
 
+//    Function True1541::StepDiskOneCycle
+//    Function Purpose: Advances disk rotation by one cycle when mounted and motor is on, latching GCR bytes, SYNC detection, and SO/CA1 byte-ready signals
 void True1541::StepDiskOneCycle()
 {
 	if (!FDiskMounted || !FMotorOn)
@@ -683,6 +746,10 @@ void True1541::StepDiskOneCycle()
 	}
 }
 
+//    Function True1541::CpuRead
+//    Function Purpose: Decodes a 1541 6502 memory read across 2KB RAM, VIA1 ($1800), VIA2 ($1C00), and 16KB DOS ROM ($8000-$FFFF)
+//    Function Inputs: addr - 16-bit 1541 CPU address
+//    Function Output: Byte read from the 1541 bus (0xFF for unmapped regions)
 unsigned char True1541::CpuRead(unsigned short addr)
 {
 	if (addr < 0x1800u)
@@ -704,6 +771,9 @@ unsigned char True1541::CpuRead(unsigned short addr)
 	return 0xFFu;
 }
 
+//    Function True1541::CpuWrite
+//    Function Purpose: Decodes a 1541 6502 memory write to 2KB RAM, VIA1 ($1800), or VIA2 ($1C00)
+//    Function Inputs: addr - 16-bit 1541 CPU address; val - byte written
 void True1541::CpuWrite(unsigned short addr, unsigned char val)
 {
 	if (addr < 0x1800u)
@@ -720,6 +790,10 @@ void True1541::CpuWrite(unsigned short addr, unsigned char val)
 	}
 }
 
+//    Function True1541::Clock
+//    Function Purpose: Advances the entire 1541 subsystem (both VIAs, disk rotation, IRQ servicing, and 6502 CPU) by phi2Cycles
+//    Function Inputs: phi2Cycles - number of 1 MHz cycles to execute
+//    Error handling: Returns immediately if ROM is not loaded or phi2Cycles <= 0
 void True1541::Clock(int phi2Cycles)
 {
 	if (!FRomLoaded || phi2Cycles <= 0)
@@ -754,6 +828,8 @@ void True1541::Clock(int phi2Cycles)
 	}
 }
 
+//    Function True1541::StepCpuInstruction
+//    Function Purpose: Fetches, decodes, and executes one 1541 6502 instruction (including official opcodes and common NOPs) and sets stall cycles
 void True1541::StepCpuInstruction()
 {
 	auto setNZ = [&](unsigned char v) {
@@ -1044,6 +1120,9 @@ void True1541::StepCpuInstruction()
 }
 
 
+//    Function True1541::SaveState
+//    Function Purpose: Serializes 1541 RAM, CPU registers, both VIAs, IEC lines, and disk head/GCR tracking state into a binary blob
+//    Function Output: out - cleared and populated with serialized 1541 state
 void True1541::SaveState(std::vector<uint8_t> &out) const
 {
 	out.clear();
@@ -1088,6 +1167,11 @@ void True1541::SaveState(std::vector<uint8_t> &out) const
 	writeBool(FByteReady);
 }
 
+//    Function True1541::LoadState
+//    Function Purpose: Deserializes 1541 hardware state from a binary blob, validating bounds before committing and clamping head/track indices
+//    Function Inputs: data - serialized buffer; size - buffer length in bytes
+//    Function Output: true if restored; false on null or truncated input
+//    Error handling: Leaves live drive state unchanged on failure and wraps FTrackPos safely within track length
 bool True1541::LoadState(const uint8_t *data, size_t size)
 {
 	if (data == nullptr || size == 0)

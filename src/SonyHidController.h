@@ -34,6 +34,8 @@ constexpr uint32_t SONY_BTN_MUTE     = (1u << 14);
 constexpr uint32_t SONY_POV_CENTERED = 65535u;
 constexpr size_t SONY_DS_BT_OUT_REPORT_LEN = 78u;
 
+//    Data Structure SonyHidState
+//    Purpose: Normalized snapshot of a Sony DualSense/DualShock 4 controller's connection, sticks, triggers, buttons, and POV hat
 struct SonyHidState
 {
 	bool connected = false;
@@ -45,6 +47,8 @@ struct SonyHidState
 	uint32_t pov = SONY_POV_CENTERED;
 };
 
+//    Data Structure SonyHidDeviceInfo
+//    Purpose: Public metadata entry describing an enumerated Sony HID controller for selection menus
 struct SonyHidDeviceInfo
 {
 	int index = 0;
@@ -76,6 +80,8 @@ void BuildDualSenseBtOutputReport0x31(
 	uint8_t b,
 	uint8_t out78[SONY_DS_BT_OUT_REPORT_LEN]);
 
+//    Data Structure SonyHidManager
+//    Purpose: Singleton background manager handling native Windows HID discovery, Bluetooth init/keep-alive, and async reading of Sony controllers
 class SonyHidManager
 {
 public:

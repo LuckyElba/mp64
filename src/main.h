@@ -18,6 +18,8 @@ class CIA1;
 class CIA2;
 class Virtual1541;
 
+//    Data Structure DebugMainWindow
+//    Purpose: Main debugger and control window managing menus, register/memory panels, ROM/media loading, resets, save states, and emulation lifecycle
 class DebugMainWindow
 {
 private:

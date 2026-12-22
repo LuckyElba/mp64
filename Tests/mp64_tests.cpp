@@ -23,6 +23,9 @@ namespace
 {
 	int gFailures = 0;
 
+	//    Function Check
+	//    Function Purpose: Prints a [PASS] or [FAIL] line for a test assertion and increments gFailures on failure
+	//    Function Inputs: cond - boolean assertion result; name - test label; detail - optional failure message
 	void Check(bool cond, const char *name, const char *detail = nullptr)
 	{
 		if (cond)
@@ -36,6 +39,10 @@ namespace
 		}
 	}
 
+	//    Function ScreenCodeToAscii
+	//    Function Purpose: Converts a C64 uppercase screen code byte into a printable ASCII character for test assertions
+	//    Function Inputs: sc - C64 screen code byte
+	//    Function Output: Corresponding ASCII character (space for unmapped codes)
 	char ScreenCodeToAscii(unsigned char sc)
 	{
 		if (sc == 0) return '@';
@@ -46,6 +53,10 @@ namespace
 		return ' ';
 	}
 
+	//    Function ReadScreenText
+	//    Function Purpose: Reads the 40x25 C64 text screen RAM ($0400-$07E7) into a newline-delimited ASCII string
+	//    Function Inputs: emu - pointer to the emulator instance
+	//    Function Output: Multi-line ASCII representation of screen memory
 	std::string ReadScreenText(const mEmulator *emu)
 	{
 		std::string s;
@@ -61,6 +72,11 @@ namespace
 		return s;
 	}
 
+	//    Function LoadBinaryFile
+	//    Function Purpose: Reads exactly expectedSize bytes from a binary file into dst
+	//    Function Inputs: path - file path to read; expectedSize - exact byte count expected
+	//    Function Output: dst - destination buffer; returns true if the full size was read
+	//    Error handling: Returns false if file open fails or fewer bytes than expected are read
 	bool LoadBinaryFile(const std::filesystem::path &path, unsigned char *dst, size_t expectedSize)
 	{
 		FILE *fp = _wfopen(path.c_str(), L"rb");
@@ -71,6 +87,9 @@ namespace
 	}
 
 	// Runs emulation continuously (so CIA1 IRQs fire!) until targetCycles elapse.
+	//    Function RunForCycles
+	//    Function Purpose: Runs continuous unthrottled emulation (keeping IRQs active) until targetCycles PHI2 cycles elapse
+	//    Function Inputs: emu - active emulator instance; targetCycles - cycle count to execute
 	void RunForCycles(mEmulator *emu, unsigned long long targetCycles)
 	{
 		const unsigned long long start = emu->TotalCycles;
@@ -92,6 +111,8 @@ namespace
 		emu->BreakNow = false;
 	}
 
+	//    Function TestC64BootAndBasic
+	//    Function Purpose: Verifies ROM loading, reset vector ($FCE2), BASIC V2 boot banner, READY. prompt, and keyboard PRINT 2+2 evaluation
 	void TestC64BootAndBasic()
 	{
 		const std::filesystem::path romDir = AppHost::FindRomsDir();
@@ -153,6 +174,8 @@ namespace
 		FreeKeyBuffer();
 	}
 
+	//    Function TestSidAndPeripherals
+	//    Function Purpose: Verifies SID read/peek consistency, model switching, PRG memory loading, cartridge defaults, and 1541 resets
 	void TestSidAndPeripherals()
 	{
 		mEmulator emu;
@@ -191,6 +214,9 @@ namespace
 		Check(!v1541.IsDiskMounted(), "Virtual1541 & True1541 reset cleanly");
 	}
 
+	//    Function TestCpu6502Smoke
+	//    Function Purpose: Loads 6502_functional_test.bin and verifies 50,000 instructions execute cleanly without JAM or unimplemented opcodes
+	//    Error handling: Fails the check and cleans up if the test binary cannot be opened
 	void TestCpu6502Smoke()
 	{
 		const std::filesystem::path testPath = AppHost::FindRomsDir() / L"6502_functional_test.bin";
@@ -228,6 +254,8 @@ namespace
 		delete emu;
 	}
 
+	//    Function TestSonyHidReportParser
+	//    Function Purpose: Unit-tests DualSense/DS4 USB and Bluetooth HID input report parsing, CRC-32 seeding, and output report 0x31 formatting
 	void TestSonyHidReportParser()
 	{
 		// 1. DualSense Bluetooth Basic Report 0x01 (78-byte endpoint carrying report 0x01)
@@ -357,6 +385,8 @@ namespace
 			      "DualSense BT output report 0x31 release animation & CRC-32");
 		}
 	}
+	//    Function TestSaveStateRoundTrip
+	//    Function Purpose: Verifies save-state header magic, full round-trip restore of CPU/RAM/VIC/SID/video/CIA2 state, and CRC rejection of corrupted files
 	void TestSaveStateRoundTrip()
 	{
 		mEmulator *emu = new mEmulator();
@@ -460,6 +490,9 @@ namespace
 	}
 } // namespace
 
+//    Function main
+//    Function Purpose: Entry point for the headless mp64 verification test suite
+//    Function Output: Exit code 0 if all tests pass, 1 if any test failed
 int main()
 {
 	std::printf("=== mp64 MSVC C++NEXT 2026 Test Suite ===\n");

@@ -21,6 +21,9 @@ CiaDebugWindow::~CiaDebugWindow()
 	}
 }
 
+//    Function CiaDebugWindow::OnCreateToolbar
+//    Function Purpose: Creates the Clear button in the CIA debug window toolbar
+//    Function Inputs: hwnd - parent CiaDebugWindow HWND
 void CiaDebugWindow::OnCreateToolbar(HWND hwnd)
 {
 	FBtnClear = ::CreateWindowExW(0, L"BUTTON", L"Clear",
@@ -31,6 +34,9 @@ void CiaDebugWindow::OnCreateToolbar(HWND hwnd)
 	::SendMessageW(FBtnClear, WM_SETFONT, reinterpret_cast<WPARAM>(FUiFont), TRUE);
 }
 
+//    Function CiaDebugWindow::OnLayoutToolbar
+//    Function Purpose: Repositions the Clear button with DPI scaling
+//    Function Inputs: dpi - current monitor DPI
 void CiaDebugWindow::OnLayoutToolbar(int, int dpi)
 {
 	if (FBtnClear != nullptr)
@@ -40,6 +46,9 @@ void CiaDebugWindow::OnLayoutToolbar(int, int dpi)
 	}
 }
 
+//    Function CiaDebugWindow::OnToolbarCommand
+//    Function Purpose: Clears the CIA debug log when the Clear button is clicked
+//    Function Inputs: id - clicked button control ID
 void CiaDebugWindow::OnToolbarCommand(WORD id)
 {
 	if (id == IDC_OUT_CLEAR)
@@ -48,6 +57,10 @@ void CiaDebugWindow::OnToolbarCommand(WORD id)
 	}
 }
 
+//    Function CiaDebugWindow::HandleMessage
+//    Function Purpose: Flushes queued CIA1/CIA2 log messages upon receiving WM_M64_CIA_LOG and delegates all other messages to OutputWindow
+//    Function Inputs: msg/wParam/lParam - Win32 message arguments
+//    Function Output: Message processing result
 LRESULT CiaDebugWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	if (msg == WM_M64_CIA_LOG)

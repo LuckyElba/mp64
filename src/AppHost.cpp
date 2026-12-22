@@ -22,12 +22,18 @@ namespace
 
 namespace AppHost
 {
+	//    Function Initialize
+	//    Function Purpose: Stores the application HINSTANCE and resets the global termination flag
+	//    Function Inputs: hInst - Win32 module instance handle
 	void Initialize(HINSTANCE hInst)
 	{
 		gInstance = hInst;
 		gTerminated.store(false, std::memory_order_release);
 	}
 
+	//    Function GetInstance
+	//    Function Purpose: Returns the cached application HINSTANCE, falling back to GetModuleHandleW(nullptr) if uninitialized
+	//    Function Output: Application HINSTANCE handle
 	HINSTANCE GetInstance()
 	{
 		if (gInstance == nullptr)
@@ -37,21 +43,30 @@ namespace AppHost
 		return gInstance;
 	}
 
+	//    Function RequestTerminate
+	//    Function Purpose: Sets the atomic global termination flag to stop emulation and background loops
 	void RequestTerminate()
 	{
 		gTerminated.store(true, std::memory_order_release);
 	}
 
+	//    Function ResetTerminate
+	//    Function Purpose: Clears the atomic global termination flag
 	void ResetTerminate()
 	{
 		gTerminated.store(false, std::memory_order_release);
 	}
 
+	//    Function IsTerminated
+	//    Function Purpose: Reads the atomic global termination flag
+	//    Function Output: true if application shutdown has been requested
 	bool IsTerminated()
 	{
 		return gTerminated.load(std::memory_order_acquire);
 	}
 
+	//    Function ProcessMessages
+	//    Function Purpose: Pumps all queued Win32 messages without blocking and propagates WM_QUIT into the termination flag
 	void ProcessMessages()
 	{
 		MSG msg = {};
@@ -68,6 +83,10 @@ namespace AppHost
 		}
 	}
 
+	//    Function GetExeDir
+	//    Function Purpose: Resolves the directory containing the running executable (handling long paths dynamically)
+	//    Function Output: Directory path of the executable, or current working directory on failure
+	//    Error handling: Falls back to current_path if GetModuleFileNameW returns 0
 	std::filesystem::path GetExeDir()
 	{
 		std::vector<wchar_t> buf(MAX_PATH);
@@ -86,6 +105,9 @@ namespace AppHost
 		}
 	}
 
+	//    Function FindRomsDir
+	//    Function Purpose: Searches common relative locations next to the executable and CWD to locate the ROMS folder
+	//    Function Output: Canonical path to the first directory containing C64 ROM or test binaries, or exeDir/ROMS fallback
 	std::filesystem::path FindRomsDir()
 	{
 		const std::filesystem::path exeDir = GetExeDir();
@@ -114,6 +136,11 @@ namespace AppHost
 		return exeDir / L"ROMS";
 	}
 
+	//    Function ToWide
+	//    Function Purpose: Converts a UTF-8 (with ACP fallback) string view into a UTF-16 std::wstring
+	//    Function Inputs: s - input narrow string view
+	//    Function Output: Converted wide string (empty on failure or empty input)
+	//    Error handling: Falls back from CP_UTF8 to CP_ACP if UTF-8 conversion fails
 	std::wstring ToWide(std::string_view s)
 	{
 		if (s.empty())
@@ -137,6 +164,10 @@ namespace AppHost
 		return out;
 	}
 
+	//    Function ToUtf8
+	//    Function Purpose: Converts a UTF-16 string view into a UTF-8 std::string
+	//    Function Inputs: ws - input wide string view
+	//    Function Output: Converted UTF-8 string (empty on failure or empty input)
 	std::string ToUtf8(std::wstring_view ws)
 	{
 		if (ws.empty())
@@ -153,6 +184,10 @@ namespace AppHost
 		return out;
 	}
 
+	//    Function FormatPrintf
+	//    Function Purpose: Formats a printf-style narrow string into a dynamically sized std::string
+	//    Function Inputs: fmt - printf format string and variadic arguments
+	//    Function Output: Formatted std::string (empty if fmt is null or formatting fails)
 	std::string FormatPrintf(const char *fmt, ...)
 	{
 		if (fmt == nullptr)
@@ -176,6 +211,11 @@ namespace AppHost
 		return out;
 	}
 
+	//    Function FormatWPrintf
+	//    Function Purpose: Formats a printf-style wide string into a dynamically sized std::wstring
+	//    Function Inputs: fmt - wide printf format string and variadic arguments
+	//    Function Output: Formatted std::wstring (empty if fmt is null or buffer cap exceeded)
+	//    Error handling: Falls back to growing buffer loop if vswprintf length query returns negative
 	std::wstring FormatWPrintf(const wchar_t *fmt, ...)
 	{
 		if (fmt == nullptr)
@@ -215,6 +255,11 @@ namespace AppHost
 		return out;
 	}
 
+	//    Function ParseHex16
+	//    Function Purpose: Parses an optional "$"/"0x"-prefixed hexadecimal string into a 16-bit unsigned integer
+	//    Function Inputs: text - input text view; fallback - value returned if empty or unparseable
+	//    Function Output: Parsed 16-bit value masked to 0xFFFF, or fallback
+	//    Error handling: Returns fallback on blank or non-hex input
 	unsigned short ParseHex16(std::wstring_view text, unsigned short fallback)
 	{
 		while (!text.empty() && std::iswspace(text.front()))
@@ -247,6 +292,10 @@ namespace AppHost
 		return static_cast<unsigned short>(val & 0xFFFFu);
 	}
 
+	//    Function GetWindowTextStr
+	//    Function Purpose: Safely retrieves the full text of a Win32 window/control as a std::wstring
+	//    Function Inputs: hwnd - target window/control handle
+	//    Function Output: Control text string (empty if invalid or blank)
 	std::wstring GetWindowTextStr(HWND hwnd)
 	{
 		if (hwnd == nullptr || !::IsWindow(hwnd))
@@ -264,6 +313,9 @@ namespace AppHost
 		return buf;
 	}
 
+	//    Function SetWindowTextStr
+	//    Function Purpose: Safely sets the text of a Win32 window/control if the handle is valid
+	//    Function Inputs: hwnd - target window/control handle; text - text to assign
 	void SetWindowTextStr(HWND hwnd, std::wstring_view text)
 	{
 		if (hwnd == nullptr || !::IsWindow(hwnd))
@@ -274,6 +326,10 @@ namespace AppHost
 		::SetWindowTextW(hwnd, copy.c_str());
 	}
 
+	//    Function AppendEditLine
+	//    Function Purpose: Appends a CRLF-terminated line to a standard Edit or RichEdit control and scrolls to the bottom
+	//    Function Inputs: hwnd - edit control handle; line - text line to append; isRichEdit - true for RichEdit50W messages
+	//    Error handling: Returns immediately if hwnd is null or not a valid window
 	void AppendEditLine(HWND hwnd, std::wstring_view line, bool isRichEdit)
 	{
 		if (hwnd == nullptr || !::IsWindow(hwnd))
@@ -305,6 +361,10 @@ namespace AppHost
 		}
 	}
 
+	//    Function OpenFileDialog
+	//    Function Purpose: Displays the standard Win32 Open File dialog and captures the chosen path
+	//    Function Inputs: owner - parent HWND; title - dialog title; filter - double-null-terminated filter string
+	//    Function Output: outPath - selected file path; returns true if confirmed
 	bool OpenFileDialog(HWND owner, const wchar_t *title, const wchar_t *filter, std::wstring &outPath)
 	{
 		outPath.clear();
@@ -325,6 +385,10 @@ namespace AppHost
 		return false;
 	}
 
+	//    Function SaveFileDialog
+	//    Function Purpose: Displays the standard Win32 Save File dialog with overwrite prompt
+	//    Function Inputs: owner - parent HWND; title - dialog title; filter - filter string; defaultExt - default extension
+	//    Function Output: outPath - chosen save path; returns true if confirmed
 	bool SaveFileDialog(HWND owner, const wchar_t *title, const wchar_t *filter, const wchar_t *defaultExt, std::wstring &outPath)
 	{
 		outPath.clear();
@@ -346,6 +410,11 @@ namespace AppHost
 		return false;
 	}
 
+	//    Function PickFolderDialog
+	//    Function Purpose: Displays the modern COM IFileOpenDialog folder picker rooted at initialDir when available
+	//    Function Inputs: owner - parent HWND; title - dialog title; initialDir - starting directory path
+	//    Function Output: outFolder - chosen folder path; returns true if confirmed
+	//    Error handling: Releases COM interfaces cleanly on all failure/cancel paths
 	bool PickFolderDialog(HWND owner, const wchar_t *title, const std::wstring &initialDir, std::wstring &outFolder)
 	{
 		outFolder.clear();
@@ -400,11 +469,19 @@ namespace AppHost
 		return ok;
 	}
 
+	//    Function IniReadInt
+	//    Function Purpose: Reads an integer value from an INI configuration file
+	//    Function Inputs: path - INI file path; section/key - INI identifiers; defaultVal - fallback value
+	//    Function Output: Integer value from INI or defaultVal
 	int IniReadInt(const std::wstring &path, const wchar_t *section, const wchar_t *key, int defaultVal)
 	{
 		return static_cast<int>(::GetPrivateProfileIntW(section, key, defaultVal, path.c_str()));
 	}
 
+	//    Function IniReadString
+	//    Function Purpose: Reads a wide string value (up to 1024 chars) from an INI configuration file
+	//    Function Inputs: path - INI file path; section/key - INI identifiers; defaultVal - fallback string
+	//    Function Output: String value from INI or defaultVal
 	std::wstring IniReadString(const std::wstring &path, const wchar_t *section, const wchar_t *key, const std::wstring &defaultVal)
 	{
 		std::vector<wchar_t> buf(1024, L'\0');
@@ -412,17 +489,27 @@ namespace AppHost
 		return std::wstring(buf.data(), copied);
 	}
 
+	//    Function IniWriteInt
+	//    Function Purpose: Writes an integer value to an INI configuration file
+	//    Function Inputs: path - INI file path; section/key - INI identifiers; val - integer to write
 	void IniWriteInt(const std::wstring &path, const wchar_t *section, const wchar_t *key, int val)
 	{
 		const std::wstring s = std::to_wstring(val);
 		::WritePrivateProfileStringW(section, key, s.c_str(), path.c_str());
 	}
 
+	//    Function IniWriteString
+	//    Function Purpose: Writes a wide string value to an INI configuration file
+	//    Function Inputs: path - INI file path; section/key - INI identifiers; val - string to write
 	void IniWriteString(const std::wstring &path, const wchar_t *section, const wchar_t *key, const std::wstring &val)
 	{
 		::WritePrivateProfileStringW(section, key, val.c_str(), path.c_str());
 	}
 
+	//    Function GetWindowDpi
+	//    Function Purpose: Returns the per-monitor DPI for hwnd, falling back to the desktop DC or 96 DPI
+	//    Function Inputs: hwnd - target window handle (may be null)
+	//    Function Output: DPI value (always > 0)
 	int GetWindowDpi(HWND hwnd)
 	{
 		if (hwnd != nullptr && ::IsWindow(hwnd))
@@ -442,11 +529,19 @@ namespace AppHost
 		return dpi > 0 ? dpi : 96;
 	}
 
+	//    Function ScaleDpi
+	//    Function Purpose: Scales a logical 96-DPI pixel metric to the target DPI using MulDiv
+	//    Function Inputs: px - value at 96 DPI; dpi - target DPI
+	//    Function Output: DPI-scaled integer pixel value
 	int ScaleDpi(int px, int dpi)
 	{
 		return ::MulDiv(px, dpi > 0 ? dpi : 96, 96);
 	}
 
+	//    Function CreateScaledFont
+	//    Function Purpose: Creates a ClearType GDI HFONT scaled for the given DPI from either negative pixel height or point size
+	//    Function Inputs: faceName - font family; pointSizeOrNegPx - size; dpi - target DPI; isNegPixelHeight/weight/charset - font attributes
+	//    Function Output: Newly created HFONT handle (caller owns and must DeleteObject)
 	HFONT CreateScaledFont(const wchar_t *faceName, int pointSizeOrNegPx, int dpi, bool isNegPixelHeight, int weight, BYTE charset)
 	{
 		int height = 0;
@@ -464,6 +559,9 @@ namespace AppHost
 			CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, faceName);
 	}
 
+	//    Function GetAppIconLarge
+	//    Function Purpose: Loads the shared large application icon (SM_CXICON x SM_CYICON) from embedded resources
+	//    Function Output: HICON handle
 	HICON GetAppIconLarge()
 	{
 		const int w = ::GetSystemMetrics(SM_CXICON);
@@ -473,6 +571,9 @@ namespace AppHost
 			w > 0 ? w : 32, h > 0 ? h : 32, LR_DEFAULTCOLOR | LR_SHARED));
 	}
 
+	//    Function GetAppIconSmall
+	//    Function Purpose: Loads the shared small application icon (SM_CXSMICON x SM_CYSMICON) from embedded resources
+	//    Function Output: HICON handle
 	HICON GetAppIconSmall()
 	{
 		const int w = ::GetSystemMetrics(SM_CXSMICON);
@@ -482,6 +583,10 @@ namespace AppHost
 			w > 0 ? w : 16, h > 0 ? h : 16, LR_DEFAULTCOLOR | LR_SHARED));
 	}
 
+	//    Function LoadAppIcon
+	//    Function Purpose: Loads an arbitrarily sized copy of the application icon using LoadIconWithScaleDown when available
+	//    Function Inputs: width/height - desired icon pixel dimensions
+	//    Function Output: Newly loaded HICON handle
 	HICON LoadAppIcon(int width, int height)
 	{
 		using LoadIconWithScaleDownFn = HRESULT(WINAPI *)(HINSTANCE, PCWSTR, int, int, HICON *);
@@ -503,6 +608,9 @@ namespace AppHost
 			width, height, LR_DEFAULTCOLOR));
 	}
 
+	//    Function ApplyWindowIcons
+	//    Function Purpose: Assigns both big and small application icons to a top-level window
+	//    Function Inputs: hwnd - target window handle
 	void ApplyWindowIcons(HWND hwnd)
 	{
 		if (hwnd == nullptr || !::IsWindow(hwnd)) return;
@@ -523,6 +631,8 @@ namespace AppHost
 		using SetWindowThemeFn = HRESULT(WINAPI *)(HWND, LPCWSTR, LPCWSTR);
 		using DwmSetWindowAttributeFn = HRESULT(WINAPI *)(HWND, DWORD, LPCVOID, DWORD);
 
+		//    Data Structure ThemeApis
+		//    Purpose: Holds dynamically resolved uxtheme.dll and dwmapi.dll entry points for dark mode title bars and controls
 		struct ThemeApis
 		{
 			bool loaded = false;
@@ -532,6 +642,9 @@ namespace AppHost
 			DwmSetWindowAttributeFn dwmSetWindowAttribute = nullptr;
 		};
 
+		//    Function GetThemeApis
+		//    Function Purpose: Lazily loads uxtheme.dll and dwmapi.dll dark-mode API pointers once
+		//    Function Output: Reference to the cached ThemeApis singleton
 		ThemeApis &GetThemeApis()
 		{
 			static ThemeApis api;
@@ -556,6 +669,8 @@ namespace AppHost
 			return api;
 		}
 
+		//    Function EnsureThemeColors
+		//    Function Purpose: Initializes Light and Dark ThemeColors palettes and creates their cached solid GDI brushes once
 		void EnsureThemeColors()
 		{
 			if (gColorsInitialized) return;
@@ -590,11 +705,16 @@ namespace AppHost
 			gDarkColors.statusBrush = ::CreateSolidBrush(gDarkColors.statusBg);
 		}
 
+		//    Function GetUiIniPath
+		//    Function Purpose: Returns the path to mp64.ini where UI theme preferences are stored
+		//    Function Output: Full wide path to mp64.ini
 		std::wstring GetUiIniPath()
 		{
 			return (GetExeDir() / L"mp64.ini").wstring();
 		}
 
+		//    Function ApplyAppPreferredTheme
+		//    Function Purpose: Calls undocumented uxtheme SetPreferredAppMode/FlushMenuThemes to align popup menus with the selected theme
 		void ApplyAppPreferredTheme()
 		{
 			ThemeApis &api = GetThemeApis();
@@ -610,12 +730,20 @@ namespace AppHost
 			}
 		}
 
+		//    Function BroadcastThemeProc
+		//    Function Purpose: EnumThreadWindows callback that sends WM_M64_THEME_CHANGED to every window on the UI thread
+		//    Function Inputs: hwnd - enumerated window handle
+		//    Function Output: TRUE to continue enumeration
 		BOOL CALLBACK BroadcastThemeProc(HWND hwnd, LPARAM)
 		{
 			::SendMessageW(hwnd, WM_M64_THEME_CHANGED, 0, 0);
 			return TRUE;
 		}
 
+		//    Function ApplyChildThemeProc
+		//    Function Purpose: EnumChildWindows callback applying Explorer/DarkMode_Explorer themes and ListView colors to child controls
+		//    Function Inputs: child - child control HWND; lParam - non-zero for dark mode
+		//    Function Output: TRUE to continue enumeration
 		BOOL CALLBACK ApplyChildThemeProc(HWND child, LPARAM lParam)
 		{
 			const bool dark = (lParam != 0);
@@ -679,6 +807,9 @@ namespace AppHost
 		}
 	}
 
+	//    Function IsSystemDarkMode
+	//    Function Purpose: Queries Windows Personalize registry key AppsUseLightTheme to detect system dark mode
+	//    Function Output: true if Windows apps are configured to use dark mode (false on read failure)
 	bool IsSystemDarkMode()
 	{
 		DWORD val = 1;
@@ -698,6 +829,8 @@ namespace AppHost
 		return false;
 	}
 
+	//    Function InitTheme
+	//    Function Purpose: Initializes theme brushes, loads saved Theme preference from mp64.ini, and configures app menu theme
 	void InitTheme()
 	{
 		EnsureThemeColors();
@@ -718,6 +851,9 @@ namespace AppHost
 		ApplyAppPreferredTheme();
 	}
 
+	//    Function GetThemeMode
+	//    Function Purpose: Returns the active ThemeMode, initializing from mp64.ini if not yet loaded
+	//    Function Output: Current ThemeMode enum value
 	ThemeMode GetThemeMode()
 	{
 		if (!gThemeInitialized)
@@ -727,6 +863,9 @@ namespace AppHost
 		return gThemeMode;
 	}
 
+	//    Function IsDarkTheme
+	//    Function Purpose: Resolves whether dark mode is effectively active (considering Auto mode vs. Windows system setting)
+	//    Function Output: true when dark palette should be used
 	bool IsDarkTheme()
 	{
 		const ThemeMode mode = GetThemeMode();
@@ -735,12 +874,17 @@ namespace AppHost
 		return IsSystemDarkMode();
 	}
 
+	//    Function GetThemeColors
+	//    Function Purpose: Returns the active Light or Dark ThemeColors palette and brush set
+	//    Function Output: Const reference to active ThemeColors
 	const ThemeColors &GetThemeColors()
 	{
 		EnsureThemeColors();
 		return IsDarkTheme() ? gDarkColors : gLightColors;
 	}
 
+	//    Function RefreshTheme
+	//    Function Purpose: Reapplies app-level menu theming and broadcasts WM_M64_THEME_CHANGED to all thread windows
 	void RefreshTheme()
 	{
 		EnsureThemeColors();
@@ -748,6 +892,9 @@ namespace AppHost
 		::EnumThreadWindows(::GetCurrentThreadId(), BroadcastThemeProc, 0);
 	}
 
+	//    Function SetThemeMode
+	//    Function Purpose: Updates the active ThemeMode, saves it to mp64.ini, and refreshes all open windows
+	//    Function Inputs: mode - target ThemeMode
 	void SetThemeMode(ThemeMode mode)
 	{
 		gThemeMode = mode;
@@ -758,6 +905,10 @@ namespace AppHost
 		RefreshTheme();
 	}
 
+	//    Function ApplyWindowTheme
+	//    Function Purpose: Applies DWM dark title bar attributes, themes all child controls, and forces a full window repaint
+	//    Function Inputs: hwnd - top-level window handle to theme
+	//    Error handling: Tries DWM attribute 20 and falls back to legacy attribute 19 on older Windows 10 builds
 	void ApplyWindowTheme(HWND hwnd)
 	{
 		if (hwnd == nullptr || !::IsWindow(hwnd)) return;
@@ -786,6 +937,8 @@ namespace AppHost
 	{
 		const wchar_t *kPeggSoftRepoUrl = L"https://github.com/LuckyElba/mp64";
 
+		//    Data Structure AboutDialogState
+		//    Purpose: Holds GDI icon/fonts, clickable repo link bounds, OK button handle, and modal done flag for the About dialog
 		struct AboutDialogState
 		{
 			HICON hArtwork = nullptr;
@@ -802,6 +955,10 @@ namespace AppHost
 			bool done = false;
 		};
 
+		//    Function AboutDialogWndProc
+		//    Function Purpose: Window procedure for the custom themed About dialog handling painting, hyperlink cursor/click, theme changes, and cleanup
+		//    Function Inputs: hwnd/msg/wParam/lParam - standard Win32 message arguments
+		//    Function Output: Message handling result
 		LRESULT CALLBACK AboutDialogWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 		{
 			auto *st = reinterpret_cast<AboutDialogState *>(::GetWindowLongPtrW(hwnd, GWLP_USERDATA));
@@ -1041,6 +1198,10 @@ namespace AppHost
 		}
 	}
 
+	//    Function ShowAboutDialog
+	//    Function Purpose: Registers, centers, and runs the modal custom-painted About mp64 dialog over owner
+	//    Function Inputs: owner - parent window handle (disabled while dialog is open)
+	//    Error handling: Always re-enables owner and cleans up dialog window on exit or WM_QUIT
 	void ShowAboutDialog(HWND owner)
 	{
 		static const wchar_t *kAboutClass = L"mp64AboutDialogClass";

@@ -17,6 +17,11 @@
 #include "Diskdrive1541.h"
 #include "Controllers.h"
 //---------------------------------------------------------------------------
+//    Function wWinMain
+//    Function Purpose: Win32 application entry point initializing COM, common controls, RichEdit, theme, all windows, message loop, and clean shutdown
+//    Function Inputs: hInstance - process module instance; nCmdShow - initial window show command
+//    Function Output: Process exit code from WM_QUIT (1 if primary screen window creation fails)
+//    Error handling: Shows an error MessageBox and releases all allocated windows, RichEdit DLL, and COM if screen window creation fails
 int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int nCmdShow)
 {
 	::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);

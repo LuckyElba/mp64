@@ -5,6 +5,8 @@
 //---------------------------------------------------------------------------
 #include "OutputForm.h"
 //---------------------------------------------------------------------------
+//    Data Structure CiaDebugWindow
+//    Purpose: Specialized OutputWindow displaying CIA1/CIA2 diagnostic logs and handling WM_M64_CIA_LOG updates
 class CiaDebugWindow : public OutputWindow
 {
 private:

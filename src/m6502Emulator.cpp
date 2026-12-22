@@ -1,4 +1,40 @@
 //---------------------------------------------------------------------------
+/*
+mp64 PeggSoft Permissive Attribution License
+
+Copyright (c) 2026 D. Matthew Pegg, PeggSoft
+
+Original project:
+mp64
+https://github.com/LuckyElba/mp64
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software for any lawful purpose, subject to the following conditions:
+
+1. The above copyright notice, the name "D. Matthew Pegg", the name
+   "PeggSoft", and a reference to the original source repository
+   https://github.com/LuckyElba/MCPActivity must be retained in the Software
+   or in accompanying documentation distributed with the Software.
+
+2. Modified versions are permitted, provided they retain an attribution
+   identifying D. Matthew Pegg / PeggSoft as the original author and include
+   a reference to the original MCP Activity source repository.
+
+3. The Software may not be used for any unlawful purpose.
+*/
+//---------------------------------------------------------------------------
+/*
+mp64 started life as m64 in 2015/2016
+It was written by hand in Embacadero's C++Builder
+In 2926 it was converted by Gemma Neon to Microsoft Visual Studio C++23  (2026 Edition)
+and made into a Github ready project from a local svn file.
+
+Dark/Light/Auto themes have beeb added as well as a little dialog clean up.
+Comments were checked by AI for spelling and neatness.
+*/
+//---------------------------------------------------------------------------
 
 #include <stdio.h>
 #include <cstring>
@@ -27,9 +63,15 @@
 
 namespace
 {
+//    Data Structure ScopedTimerResolution
+//    Purpose: RAII helper that requests 1ms Windows multimedia timer resolution while real-time emulation pacing is active
 class ScopedTimerResolution
 {
 public:
+	//    Function ScopedTimerResolution
+	//    Function Purpose: Dynamically loads winmm.dll and calls timeBeginPeriod(1) when enabled
+	//    Function Inputs: enable - true to activate 1ms timer resolution
+	//    Error handling: Releases winmm.dll without setting FActive if loading or timeBeginPeriod fails
 	explicit ScopedTimerResolution(bool enable)
 		: FWinmm(nullptr), FEndPeriod(nullptr), FActive(false)
 	{
@@ -58,6 +100,8 @@ public:
 		}
 	}
 
+	//    Function ~ScopedTimerResolution
+	//    Function Purpose: Restores timer resolution via timeEndPeriod(1) and unloads winmm.dll if acquired
 	~ScopedTimerResolution()
 	{
 		if (FActive && FEndPeriod != nullptr)
@@ -77,6 +121,8 @@ private:
 	bool FActive;
 };
 
+//    Data Structure ScopedSidAudio
+//    Purpose: RAII guard that enables SID audio output for the duration of a real-time emulation run and stops it on exit
 class ScopedSidAudio
 {
 public:
@@ -128,6 +174,7 @@ char addTypeName[][20]= {
 {"(zero page),Y"},
 {"zero page,X"},
 {"absolute,Y"},
+
 {"absolute,X"},
 {"branch"},
 {"None"},
@@ -388,6 +435,8 @@ long long JifClock;
 	if (mainform != nullptr) mainform->Output(AppHost::FormatPrintf("JAM opcode 0x%0.2X at PC=$%0.4X", ci, PC)); \
 	BreakNow = true;
 
+//    Function mEmulator::mEmulator
+//    Function Purpose: Initializes CPU, memory arrays, video standard defaults, CIA/VIC I/O defaults, and binds the global Vic2 register pointer
 mEmulator::mEmulator()
 {
 	Running = false;
@@ -439,39 +488,58 @@ mEmulator::mEmulator()
 	Vic2 = reinterpret_cast<mVic2 *>(&ioMem[0x000]);
 }
 
+//    Function mEmulator::~mEmulator
+//    Function Purpose: Stops SID audio output when the emulator instance is destroyed
 mEmulator::~mEmulator()
 {
 	Sid.StopAudio();
 }
 
+//    Function mEmulator::ResetCpuPort
+//    Function Purpose: Clears the 6510 on-chip I/O port DDR ($0000) and data ($0001) registers to zero
 void mEmulator::ResetCpuPort()
 {
 	CpuPortDdr = 0x00;
 	CpuPortData = 0x00;
 }
 
+//    Function mEmulator::ReadCpuPort
+//    Function Purpose: Computes the effective 6510 port value ($0001) by combining output bits and external input lines (including datasette sense)
+//    Function Output: 8-bit effective value of CPU port $0001
 unsigned char mEmulator::ReadCpuPort() const
 {
 	const unsigned char inBits = static_cast<unsigned char>(Datasette.IsSenseLow() ? 0x07u : 0x17u);
 	return static_cast<unsigned char>((CpuPortData & CpuPortDdr) | (static_cast<unsigned char>(~CpuPortDdr) & inBits));
 }
 
+//    Function mEmulator::IsUltimaxMode
+//    Function Purpose: Reports whether an attached cartridge currently forces Ultimax memory banking
+//    Function Output: true when Ultimax mode is active
 bool mEmulator::IsUltimaxMode() const
 {
 	return Cart.IsUltimax();
 }
 
+//    Function mEmulator::IsBasicRomMapped
+//    Function Purpose: Determines whether the BASIC ROM ($A000-$BFFF) is currently visible to the CPU
+//    Function Output: true when BASIC ROM is loaded and mapped by port/cartridge state
 bool mEmulator::IsBasicRomMapped() const
 {
 	const unsigned char p = ReadCpuPort();
 	return BasicRomLoaded && !Cart.IsUltimax() && Cart.GetGame() && ((p & 0x03u) == 0x03u);
 }
 
+//    Function mEmulator::IsKernalRomMapped
+//    Function Purpose: Determines whether the KERNAL ROM ($E000-$FFFF) is currently visible to the CPU
+//    Function Output: true when KERNAL ROM is loaded and mapped by port/cartridge state
 bool mEmulator::IsKernalRomMapped() const
 {
 	return KernalRomLoaded && !Cart.IsUltimax() && ((ReadCpuPort() & 0x02u) != 0);
 }
 
+//    Function mEmulator::IsIoMapped
+//    Function Purpose: Determines whether the I/O region ($D000-$DFFF) is currently mapped into the CPU address space
+//    Function Output: true when I/O registers are visible instead of RAM or character ROM
 bool mEmulator::IsIoMapped() const
 {
 	if (Cart.IsUltimax())
@@ -482,6 +550,9 @@ bool mEmulator::IsIoMapped() const
 	return ((p & 0x03u) != 0) && ((p & 0x04u) != 0);
 }
 
+//    Function mEmulator::IsCharRomMapped
+//    Function Purpose: Determines whether the character generator ROM ($D000-$DFFF) is currently mapped into the CPU address space
+//    Function Output: true when character ROM is visible to the CPU
 bool mEmulator::IsCharRomMapped() const
 {
 	if (Cart.IsUltimax())
@@ -492,6 +563,10 @@ bool mEmulator::IsCharRomMapped() const
 	return ((p & 0x03u) != 0) && ((p & 0x04u) == 0);
 }
 
+//    Function mEmulator::SetPortPots
+//    Function Purpose: Updates the simulated paddle potentiometer values (POTX/POTY) for control port 1 or 2
+//    Function Inputs: portIndex - control port index (0 or 1); potX - X paddle reading; potY - Y paddle reading
+//    Error handling: Ignores requests with portIndex outside {0, 1}
 void mEmulator::SetPortPots(int portIndex, unsigned char potX, unsigned char potY)
 {
 	if (portIndex == 0 || portIndex == 1)
@@ -501,6 +576,10 @@ void mEmulator::SetPortPots(int portIndex, unsigned char potX, unsigned char pot
 	}
 }
 
+//    Function mEmulator::ReadZp
+//    Function Purpose: Performs a single zero-page CPU read cycle, handling 6510 port registers $0000/$0001
+//    Function Inputs: addr - zero-page address
+//    Function Output: Byte read from zero page
 unsigned char mEmulator::ReadZp(unsigned short addr)
 {
 	WaitBusRead();
@@ -521,6 +600,9 @@ unsigned char mEmulator::ReadZp(unsigned short addr)
 	return res;
 }
 
+//    Function mEmulator::WriteZp
+//    Function Purpose: Performs a single zero-page CPU write cycle, updating 6510 port registers $0000/$0001 and datasette motor state
+//    Function Inputs: addr - zero-page address; val - byte to write
 void mEmulator::WriteZp(unsigned short addr, unsigned char val)
 {
 	WaitBusWrite();
@@ -541,6 +623,8 @@ void mEmulator::WriteZp(unsigned short addr, unsigned char val)
 	FinishBusCycle();
 }
 
+//    Function mEmulator::ResetCycleState
+//    Function Purpose: Resets cycle counters, jiffy clock, pending peripheral cycles, and increments CycleResetEpoch to re-anchor pacing
 void mEmulator::ResetCycleState()
 {
 	TotalCycles = 0;
@@ -551,6 +635,10 @@ void mEmulator::ResetCycleState()
 	CycleResetEpoch++;
 }
 
+//    Function mEmulator::SetVideoStandard
+//    Function Purpose: Switches the emulator, VIC-II, screen window, SID, and CIAs between PAL and NTSC timing parameters
+//    Function Inputs: mode - target VideoStandard (PAL or NTSC)
+//    Error handling: Null-checks screen window and CIA pointers and clamps raster/cycle counters if out of range for the new standard
 void mEmulator::SetVideoStandard(VideoStandard mode)
 {
 	VideoMode = mode;
@@ -591,6 +679,8 @@ void mEmulator::SetVideoStandard(VideoStandard mode)
 	CycleResetEpoch++;
 }
 
+//    Function mEmulator::TickOnePhi2Cycle
+//    Function Purpose: Samples pending IRQ state, advances VIC-II by one PHI2 cycle, and accumulates one pending peripheral cycle
 void mEmulator::TickOnePhi2Cycle()
 {
 	IrqSampledBeforeLastTick =
@@ -601,6 +691,9 @@ void mEmulator::TickOnePhi2Cycle()
 	PendingPeriphCycles++;
 }
 
+//    Function mEmulator::FlushPeripherals
+//    Function Purpose: Dispatches accumulated PHI2 cycles to CIA1, CIA2, datasette, cartridge, hardware 1541, and SID
+//    Error handling: Returns immediately if PendingPeriphCycles <= 0 and null-checks CIA pointers
 void mEmulator::FlushPeripherals()
 {
 	const int cyc = PendingPeriphCycles;
@@ -632,6 +725,8 @@ void mEmulator::FlushPeripherals()
 	Sid.Clock(cyc);
 }
 
+//    Function mEmulator::WaitBusRead
+//    Function Purpose: Stalls the CPU read bus cycle while the VIC-II asserts BA low to steal cycles
 void mEmulator::WaitBusRead()
 {
 	if (!BusCycleActive)
@@ -644,6 +739,8 @@ void mEmulator::WaitBusRead()
 	}
 }
 
+//    Function mEmulator::WaitBusWrite
+//    Function Purpose: Stalls the CPU write bus cycle while the VIC-II is actively blocking CPU writes (AEC low)
 void mEmulator::WaitBusWrite()
 {
 	if (!BusCycleActive)
@@ -656,6 +753,8 @@ void mEmulator::WaitBusWrite()
 	}
 }
 
+//    Function mEmulator::FinishBusCycle
+//    Function Purpose: Completes an active CPU bus cycle by ticking one PHI2 cycle and incrementing CyclesUsedThisInstr
 void mEmulator::FinishBusCycle()
 {
 	if (!BusCycleActive)
@@ -666,18 +765,26 @@ void mEmulator::FinishBusCycle()
 	CyclesUsedThisInstr++;
 }
 
+//    Function mEmulator::TickBusRead
+//    Function Purpose: Executes a complete dummy/internal bus read cycle with VIC-II BA stalling
 void mEmulator::TickBusRead()
 {
 	WaitBusRead();
 	FinishBusCycle();
 }
 
+//    Function mEmulator::TickBusWrite
+//    Function Purpose: Executes a complete dummy/internal bus write cycle with VIC-II AEC stalling
 void mEmulator::TickBusWrite()
 {
 	WaitBusWrite();
 	FinishBusCycle();
 }
 
+//    Function mEmulator::AdvanceCpuCycles
+//    Function Purpose: Consumes the specified number of remaining CPU cycles (respecting VIC-II cycle stealing) and flushes peripherals
+//    Function Inputs: cycles - number of CPU cycles to advance
+//    Error handling: Returns immediately if cycles <= 0
 void mEmulator::AdvanceCpuCycles(int cycles)
 {
 	if (cycles <= 0)
@@ -695,11 +802,14 @@ void mEmulator::AdvanceCpuCycles(int cycles)
 	FlushPeripherals();
 }
 
+//    Function mEmulator::ResetVicState
+//    Function Purpose: Resets VIC-II, SID, cartridge, datasette, hardware 1541, cycle state, and restores power-on I/O and color RAM defaults
 void mEmulator::ResetVicState()
 {
 	VicRasterLine = 0;
 	VicCycleAccum = 0;
 	VicBadlineEnable = false;
+
 	VicRasterCompare = 0;
 	VicIrqFlags = 0;
 	VicIrqEnable = 0;
@@ -746,6 +856,8 @@ void mEmulator::ResetVicState()
 	}
 }
 
+//    Function mEmulator::SyncVicRasterRegs
+//    Function Purpose: Mirrors the current 9-bit VicRasterLine into $D012 (low byte) and bit 7 of $D011 (high bit)
 void mEmulator::SyncVicRasterRegs()
 {
 	ioMem[0x12] = static_cast<unsigned char>(VicRasterLine & 0xFFu);
@@ -753,6 +865,8 @@ void mEmulator::SyncVicRasterRegs()
 		(ioMem[0x11] & 0x7Fu) | ((VicRasterLine >= 256u) ? 0x80u : 0x00u));
 }
 
+//    Function mEmulator::SyncVicIrqReg
+//    Function Purpose: Updates the VIC-II interrupt status register ($D019) including unused bits and master IRQ bit 7
 void mEmulator::SyncVicIrqReg()
 {
 	const unsigned char active =
@@ -761,17 +875,26 @@ void mEmulator::SyncVicIrqReg()
 		(VicIrqFlags & 0x0Fu) | VIC_IRQ_UNUSED_MASK | active);
 }
 
+//    Function mEmulator::RaiseVicIRQ
+//    Function Purpose: Sets one or more VIC-II interrupt flag bits and updates $D019
+//    Function Inputs: bitMask - bitmask of VIC_IRQ_* flags to latch
 void mEmulator::RaiseVicIRQ(unsigned char bitMask)
 {
 	VicIrqFlags |= static_cast<unsigned char>(bitMask & 0x0Fu);
 	SyncVicIrqReg();
 }
 
+//    Function mEmulator::IsVicIRQAsserted
+//    Function Purpose: Checks whether any latched VIC-II interrupt flag is also enabled in $D01A
+//    Function Output: true if the VIC-II IRQ line is asserted
 bool mEmulator::IsVicIRQAsserted() const
 {
 	return (VicIrqFlags & VicIrqEnable & 0x0Fu) != 0;
 }
 
+//    Function mEmulator::WriteVicRmwDummy
+//    Function Purpose: Emulates the 6502 read-modify-write dummy write cycle to VIC-II registers when I/O is mapped
+//    Function Inputs: addr - target address of the RMW instruction; oldVal - original value read before modification
 void mEmulator::WriteVicRmwDummy(unsigned short addr, unsigned char oldVal)
 {
 	WaitBusWrite();
@@ -782,6 +905,9 @@ void mEmulator::WriteVicRmwDummy(unsigned short addr, unsigned char oldVal)
 	FinishBusCycle();
 }
 
+//    Function mEmulator::StepVicCycles
+//    Function Purpose: Steps the VIC-II directly by a fixed number of PHI2 cycles
+//    Function Inputs: cycles - number of cycles to step
 void mEmulator::StepVicCycles(int cycles)
 {
 	for (int i = 0; i < cycles; i++)
@@ -790,6 +916,10 @@ void mEmulator::StepVicCycles(int cycles)
 	}
 }
 
+//    Function mEmulator::PeekMem
+//    Function Purpose: Reads the C64 64KB memory map without side effects (no bus timing ticks, flag clears, or peripheral flushes)
+//    Function Inputs: addr - 16-bit CPU address to inspect
+//    Function Output: Value currently mapped at addr (RAM, ROM, cartridge, or I/O register)
 unsigned char mEmulator::PeekMem(unsigned short addr) const
 {
 	if (addr == 0x0000u)
@@ -939,6 +1069,10 @@ unsigned char mEmulator::PeekMem(unsigned short addr) const
 	return mem64[addr];
 }
 
+//    Function mEmulator::ReadMem
+//    Function Purpose: Performs a timed CPU memory read with full side effects (VIC collision clear, peripheral flushing, CIA/SID/cartridge reads)
+//    Function Inputs: addr - 16-bit CPU address to read
+//    Function Output: Byte returned onto the CPU data bus
 unsigned char mEmulator::ReadMem(unsigned short addr)
 {
 	WaitBusRead();
@@ -1038,6 +1172,9 @@ unsigned char mEmulator::ReadMem(unsigned short addr)
 	return res;
 }
 
+//    Function mEmulator::WriteMem
+//    Function Purpose: Performs a timed CPU memory write cycle with VIC-II AEC stalling
+//    Function Inputs: addr - 16-bit CPU address to write; val - byte to write
 void mEmulator::WriteMem(unsigned short addr, unsigned char val)
 {
 	WaitBusWrite();
@@ -1045,6 +1182,9 @@ void mEmulator::WriteMem(unsigned short addr, unsigned char val)
 	FinishBusCycle();
 }
 
+//    Function mEmulator::WriteMemRaw
+//    Function Purpose: Applies a CPU write directly to CPU port, RAM, color RAM, or I/O device registers without advancing bus timing
+//    Function Inputs: addr - 16-bit CPU address; val - byte to store
 void mEmulator::WriteMemRaw(unsigned short addr, unsigned char val)
 {
 	if (addr == 0x0000u)
@@ -1178,11 +1318,18 @@ void mEmulator::WriteMemRaw(unsigned short addr, unsigned char val)
 	}
 	mem64[addr] = val;
 }
+//    Function mEmulator::Disassemble
+//    Function Purpose: Disassembles a single instruction at the address formed by low/high bytes
+//    Function Inputs: al - low byte of address; ah - high byte of address
 void mEmulator::Disassemble(unsigned char al,unsigned char ah)
 {
 	DisassembleLine(ah*256+al);
 }
 
+//    Function BinToString
+//    Function Purpose: Formats the lower len bits of an integer into a null-terminated binary ASCII string
+//    Function Inputs: b - integer value to convert; len - number of bits to emit
+//    Function Output: S - destination buffer receiving the null-terminated binary string
 void BinToString(char *S,int b,int len)
 {
   //  int v=b;
@@ -1196,6 +1343,10 @@ void BinToString(char *S,int b,int len)
 	}
 	S[len]=0;
 }
+//    Function mEmulator::MonitorLine
+//    Function Purpose: Formats a hex and printable ASCII memory dump line and appends it to the main debug note output
+//    Function Inputs: pc - starting address; linelen - number of bytes to dump
+//    Error handling: Returns immediately if mainform is null
 void mEmulator::MonitorLine(unsigned short pc,int linelen)
 {
 	if (mainform == nullptr)
@@ -1217,6 +1368,9 @@ void mEmulator::MonitorLine(unsigned short pc,int linelen)
 	std::string S = AppHost::FormatPrintf("%s %s %s", M.c_str(), D.c_str(), C.c_str());
 	mainform->OutputNote(S);
 }
+//    Function mEmulator::MonitorStack
+//    Function Purpose: Clears the note panel and dumps 256 bytes starting at the configured dump location
+//    Error handling: Returns immediately if mainform is null
 void mEmulator::MonitorStack()
 {
 	if (mainform == nullptr)
@@ -1231,6 +1385,9 @@ void mEmulator::MonitorStack()
 	}
 
 }
+//    Function mEmulator::DumpMemory
+//    Function Purpose: Dumps count bytes of memory in 16-byte rows starting at memstart to the note panel
+//    Function Inputs: memstart - starting 16-bit address; count - total byte count to display
 void mEmulator::DumpMemory(unsigned short memstart,int count)
 
 {
@@ -1239,6 +1396,9 @@ void mEmulator::DumpMemory(unsigned short memstart,int count)
 	  MonitorLine(static_cast<unsigned short>(memstart+i),16);
 	}
 }
+//    Function mEmulator::Disassemble
+//    Function Purpose: Disassembles instructions starting at pc until at least 1024 bytes have been decoded
+//    Function Inputs: pc - starting 16-bit address
 void mEmulator::Disassemble(unsigned short pc)
 {
 	int len=0;
@@ -1247,6 +1407,11 @@ void mEmulator::Disassemble(unsigned short pc)
 		len+=DisassembleLine(static_cast<unsigned short>(pc+len));
 	}
 }
+//    Function mEmulator::DisassembleLine
+//    Function Purpose: Decodes and prints one 6502 instruction with addressing syntax and X/Y/A registers to the disassembly window
+//    Function Inputs: pc - 16-bit address of the instruction
+//    Function Output: Instruction length in bytes
+//    Error handling: Null-checks frmDisassemble before showing or outputting text
 int mEmulator::DisassembleLine(unsigned short pc)
 {
 	std::string M,D,S,L;
@@ -1337,6 +1502,10 @@ int mEmulator::DisassembleLine(unsigned short pc)
 	}
 	return len;
 }
+//    Function mEmulator::bcd_add
+//    Function Purpose: Adds two packed BCD bytes plus the current carry flag
+//    Function Inputs: a - first BCD operand; b - second BCD operand
+//    Function Output: Packed BCD sum in low byte with carry out in bit 8 (0x0100)
 short mEmulator::bcd_add(unsigned char a,unsigned char b)
 {
 	unsigned char ah,al;
@@ -1362,6 +1531,10 @@ short mEmulator::bcd_add(unsigned char a,unsigned char b)
     r = r|((rh<<4)|rl);
 	return (r);
 }
+//    Function mEmulator::bcd_sub
+//    Function Purpose: Subtracts a packed BCD byte and borrow (inverted carry) from operand a
+//    Function Inputs: a - minuend BCD operand; b - subtrahend BCD operand
+//    Function Output: Packed BCD difference in low byte with borrow out in bit 8 (0x0100)
 short mEmulator::bcd_sub(unsigned char a,unsigned char b)
 {
 	char ah,al;
@@ -1387,6 +1560,10 @@ short mEmulator::bcd_sub(unsigned char a,unsigned char b)
     r = r|((rh<<4)|rl);
 	return (r);
 }
+//    Function mEmulator::Emulate
+//    Function Purpose: Executes the main 6502/6510 instruction loop (including undocumented opcodes), cycle pacing, IRQ/NMI sampling, and message pumping
+//    Function Inputs: a - starting program counter; breakat - stop address (0 executes a single instruction without real-time pacing)
+//    Error handling: Logs and breaks on JAM or unimplemented opcodes, and checks termination/stop flags and cycle reset epochs during pacing
 void mEmulator::Emulate(unsigned short a,unsigned short breakat)
 {
 	std::string S;
@@ -2641,6 +2818,8 @@ void mEmulator::Emulate(unsigned short a,unsigned short breakat)
 		mainform->ScrollDebugOutputToEnd();
 	}
 }
+//    Function mEmulator::PushPCAFToStacl
+//    Function Purpose: Pushes PC (high byte then low byte) and the packed status flag byte onto the 6502 hardware stack ($0100+SP)
 void mEmulator::PushPCAFToStacl()
 {
   	unsigned short ah,al;
@@ -2651,6 +2830,9 @@ void mEmulator::PushPCAFToStacl()
 	mem64[0x100+SP--]=static_cast<unsigned char>(al);
 	mem64[0x100+SP--]=SF.GetFlag();
 }
+//    Function mEmulator::jsrHook
+//    Function Purpose: Debug hook point for JSR instructions that transfers control to the destination address
+//    Function Inputs: dest - target subroutine address; src - caller instruction address
 void mEmulator::jsrHook(unsigned short dest,unsigned short src)
 {
 	(void)src;
@@ -2663,6 +2845,9 @@ void mEmulator::jsrHook(unsigned short dest,unsigned short src)
 	PC = dest;
 }
 
+//    Function mStatusFlag::GetFlag
+//    Function Purpose: Packs the individual flag fields into a single 8-bit 6502 processor status register (P)
+//    Function Output: 8-bit packed NV-BDIZC status byte
 unsigned char mStatusFlag::GetFlag() const
 {
 /*
@@ -2689,6 +2874,9 @@ bit 0  P.C  Carry
 //	unsigned char r = C+Z*2+I*4+D*8+B*16+V*64+N*128;
 	return r;
 }
+//    Function mStatusFlag::SetFlag
+//    Function Purpose: Unpacks an 8-bit 6502 processor status register value into individual flag fields
+//    Function Inputs: f - packed NV-BDIZC status byte
 void mStatusFlag::SetFlag(unsigned char f)
 {
 	C=(f&1)?1:0;
@@ -2700,6 +2888,9 @@ void mStatusFlag::SetFlag(unsigned char f)
 	V=(f&64)?1:0;
 	N=(f&128)?1:0;
 }
+//    Function mEmulator::UpdateRegisterStatus
+//    Function Purpose: Formats PC, A, X, Y, SP, status flags, and test counter strings and updates the main debug UI
+//    Error handling: Returns immediately if mainform is null
 void mEmulator::UpdateRegisterStatus()
 {
 	if (mainform == nullptr)
@@ -2713,6 +2904,9 @@ void mEmulator::UpdateRegisterStatus()
 	mainform->SetRegisterStatusText(status, flags, test);
 }
 
+//    Function mEmulator::TriggerIRQ
+//    Function Purpose: Performs a timed 6502 IRQ sequence (push PC and P with B=0, set I, load vector $FFFE/$FFFF)
+//    Function Inputs: ignoreMask - when true, ignores the current I flag (used after delayed instruction-boundary sampling)
 void mEmulator::TriggerIRQ(bool ignoreMask)
 {
 	if ((Running) && (ignoreMask || (!SF.I)))
@@ -2735,6 +2929,8 @@ void mEmulator::TriggerIRQ(bool ignoreMask)
 		BusCycleActive = savedBusActive;
 	}
 }
+//    Function mEmulator::TriggerNMI
+//    Function Purpose: Performs a timed 6502 NMI sequence (push PC and P with B=0, set I, load vector $FFFA/$FFFB)
 void mEmulator::TriggerNMI()
 {
 	if (Running)

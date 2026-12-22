@@ -5,6 +5,8 @@
 //---------------------------------------------------------------------------
 #include "OutputForm.h"
 //---------------------------------------------------------------------------
+//    Data Structure DisassembleWindow
+//    Purpose: Specialized OutputWindow displaying 6502 disassembly output with Clear and Save toolbar buttons
 class DisassembleWindow : public OutputWindow
 {
 private:

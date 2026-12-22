@@ -9,11 +9,19 @@
 
 namespace
 {
+//    Function ReadBe16
+//    Function Purpose: Reads an unsigned 16-bit big-endian integer from a byte pointer
+//    Function Inputs: p - pointer to at least 2 bytes
+//    Function Output: Decoded 16-bit unsigned value
 inline unsigned short ReadBe16(const unsigned char *p)
 {
 	return static_cast<unsigned short>((static_cast<unsigned short>(p[0]) << 8) | p[1]);
 }
 
+//    Function ReadBe32
+//    Function Purpose: Reads an unsigned 32-bit big-endian integer from a byte pointer
+//    Function Inputs: p - pointer to at least 4 bytes
+//    Function Output: Decoded 32-bit unsigned value
 inline unsigned int ReadBe32(const unsigned char *p)
 {
 	return (static_cast<unsigned int>(p[0]) << 24) |
@@ -23,6 +31,8 @@ inline unsigned int ReadBe32(const unsigned char *p)
 }
 } // namespace
 
+//    Function mCartridge::mCartridge
+//    Function Purpose: Initializes the cartridge slot to inactive with EXROM/GAME deasserted and clears cartridge RAM
 mCartridge::mCartridge()
 	: FActive(false),
 	  FHardwareType(0),
@@ -39,6 +49,8 @@ mCartridge::mCartridge()
 	std::memset(FCartRam, 0, sizeof(FCartRam));
 }
 
+//    Function mCartridge::Detach
+//    Function Purpose: Removes any attached cartridge, releases all ROM banks, and restores inactive EXROM/GAME state
 void mCartridge::Detach()
 {
 	FActive = false;
@@ -57,6 +69,8 @@ void mCartridge::Detach()
 	std::memset(FCartRam, 0, sizeof(FCartRam));
 }
 
+//    Function mCartridge::Reset
+//    Function Purpose: Restores cartridge bank, EXROM/GAME lines, and hardware-specific power-on flags (e.g., Epyx timer, EasyFlash Ultimax mode)
 void mCartridge::Reset()
 {
 	if (!FActive)
@@ -80,6 +94,11 @@ void mCartridge::Reset()
 	}
 }
 
+//    Function mCartridge::LoadFile
+//    Function Purpose: Loads a C64 .CRT cartridge image (parsing CHIP chunks into ROM banks) or raw 8K/16K .BIN fallback
+//    Function Inputs: path - filesystem path to the cartridge file
+//    Function Output: errOut - descriptive error message on failure; returns true on success
+//    Error handling: Validates file open, size limits (<= 4 MB), CRT header/CHIP chunk bounds, and detaches partial state on failure
 bool mCartridge::LoadFile(const std::wstring &path, std::wstring &errOut)
 {
 	errOut = L"";
@@ -250,6 +269,10 @@ bool mCartridge::LoadFile(const std::wstring &path, std::wstring &errOut)
 	return true;
 }
 
+//    Function mCartridge::GetBankPtr
+//    Function Purpose: Resolves a bank index to a CartBank pointer, wrapping modulo the number of loaded banks
+//    Function Inputs: bank - requested bank index
+//    Function Output: Pointer to the selected CartBank, or nullptr if no banks are loaded
 const mCartridge::CartBank *mCartridge::GetBankPtr(int bank) const
 {
 	if (FBanks.empty())
@@ -260,6 +283,9 @@ const mCartridge::CartBank *mCartridge::GetBankPtr(int bank) const
 	return &FBanks[idx];
 }
 
+//    Function mCartridge::Clock
+//    Function Purpose: Advances cartridge-internal timers (currently Epyx FastLoad capacitor discharge)
+//    Function Inputs: phi2Cycles - number of elapsed PHI2 cycles
 void mCartridge::Clock(int phi2Cycles)
 {
 	if (!FActive || FHardwareType != 10u || FEpyxCounter <= 0)
@@ -275,6 +301,10 @@ void mCartridge::Clock(int phi2Cycles)
 	}
 }
 
+//    Function mCartridge::ReadRomL
+//    Function Purpose: Reads a byte from the active bank's ROML ($8000-$9FFF) space
+//    Function Inputs: addr - 16-bit CPU address
+//    Function Output: ROML byte or 0xFF if unmapped
 unsigned char mCartridge::ReadRomL(unsigned short addr) const
 {
 	const CartBank *b = GetBankPtr(FCurrentBank);
@@ -285,6 +315,10 @@ unsigned char mCartridge::ReadRomL(unsigned short addr) const
 	return 0xFFu;
 }
 
+//    Function mCartridge::ReadRomH
+//    Function Purpose: Reads a byte from the active bank's ROMH ($A000-$BFFF / $E000-$FFFF), mirroring ROML when in Ultimax mode without ROMH
+//    Function Inputs: addr - 16-bit CPU address
+//    Function Output: ROMH byte or 0xFF if unmapped
 unsigned char mCartridge::ReadRomH(unsigned short addr) const
 {
 	const CartBank *b = GetBankPtr(FCurrentBank);
@@ -299,6 +333,10 @@ unsigned char mCartridge::ReadRomH(unsigned short addr) const
 	return 0xFFu;
 }
 
+//    Function mCartridge::PeekIO1
+//    Function Purpose: Reads cartridge I/O1 ($DE00-$DEFF) without side effects for supported hardware mappers
+//    Function Inputs: addr - 16-bit CPU address in $DE00-$DEFF
+//    Function Output: Mapper byte or 0xFF if inactive/unused
 unsigned char mCartridge::PeekIO1(unsigned short addr) const
 {
 	if (!FActive)
@@ -325,6 +363,10 @@ unsigned char mCartridge::PeekIO1(unsigned short addr) const
 	return 0xFFu;
 }
 
+//    Function mCartridge::ReadIO1
+//    Function Purpose: Performs a side-effecting read from cartridge I/O1 ($DE00-$DEFF) (bank resets, capacitor recharge, mode switches)
+//    Function Inputs: addr - 16-bit CPU address in $DE00-$DEFF
+//    Function Output: Byte returned from I/O1
 unsigned char mCartridge::ReadIO1(unsigned short addr)
 {
 	if (!FActive)
@@ -352,6 +394,9 @@ unsigned char mCartridge::ReadIO1(unsigned short addr)
 	return PeekIO1(addr);
 }
 
+//    Function mCartridge::WriteIO1
+//    Function Purpose: Handles bank-switching and control register writes to cartridge I/O1 ($DE00-$DEFF) for supported mappers
+//    Function Inputs: addr - 16-bit CPU address; val - byte written
 void mCartridge::WriteIO1(unsigned short addr, unsigned char val)
 {
 	if (!FActive)
@@ -434,6 +479,10 @@ void mCartridge::WriteIO1(unsigned short addr, unsigned char val)
 	}
 }
 
+//    Function mCartridge::PeekIO2
+//    Function Purpose: Reads cartridge I/O2 ($DF00-$DFFF) RAM or ROM window without side effects
+//    Function Inputs: addr - 16-bit CPU address in $DF00-$DFFF
+//    Function Output: Mapper byte or 0xFF if inactive/unused
 unsigned char mCartridge::PeekIO2(unsigned short addr) const
 {
 	if (!FActive)
@@ -466,6 +515,10 @@ unsigned char mCartridge::PeekIO2(unsigned short addr) const
 	return 0xFFu;
 }
 
+//    Function mCartridge::ReadIO2
+//    Function Purpose: Performs a side-effecting read from cartridge I/O2 ($DF00-$DFFF), recharging Epyx FastLoad when active
+//    Function Inputs: addr - 16-bit CPU address in $DF00-$DFFF
+//    Function Output: Byte returned from I/O2
 unsigned char mCartridge::ReadIO2(unsigned short addr)
 {
 	if (!FActive)
@@ -481,6 +534,9 @@ unsigned char mCartridge::ReadIO2(unsigned short addr)
 	return PeekIO2(addr);
 }
 
+//    Function mCartridge::WriteIO2
+//    Function Purpose: Handles RAM writes and control register updates in cartridge I/O2 ($DF00-$DFFF) (AR, FC3, Super Games, EasyFlash)
+//    Function Inputs: addr - 16-bit CPU address; val - byte written
 void mCartridge::WriteIO2(unsigned short addr, unsigned char val)
 {
 	if (!FActive)
@@ -525,6 +581,9 @@ void mCartridge::WriteIO2(unsigned short addr, unsigned char val)
 }
 
 
+//    Function mCartridge::SaveState
+//    Function Purpose: Serializes cartridge attachment flag, mapper registers, name, RAM, and loaded ROM banks into a binary blob
+//    Function Output: out - cleared and filled with serialized cartridge state
 void mCartridge::SaveState(std::vector<uint8_t> &out) const
 {
 	out.clear();
@@ -580,6 +639,11 @@ void mCartridge::SaveState(std::vector<uint8_t> &out) const
 	}
 }
 
+//    Function mCartridge::LoadState
+//    Function Purpose: Restores cartridge state and ROM banks from a binary blob, validating bounds before committing
+//    Function Inputs: data - serialized state buffer; size - buffer size in bytes
+//    Function Output: true if restored successfully; false on malformed data
+//    Error handling: Rejects null, truncated, or oversized bank/name lengths without mutating live cartridge state
 bool mCartridge::LoadState(const uint8_t *data, size_t size)
 {
 	if (data == nullptr || size < 1u)

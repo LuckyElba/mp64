@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+//    Data Structure mCartridge
+//    Purpose: Emulates C64 expansion cartridges (.CRT and raw .BIN), supporting banking, EXROM/GAME lines, Ultimax mode, and I/O1/I/O2 mappers
 class mCartridge
 {
 public:
@@ -42,6 +44,8 @@ public:
 	bool LoadState(const uint8_t *data, size_t size);
 
 private:
+	//    Data Structure CartBank
+	//    Purpose: Holds one 8KB ROML/ROMH bank pair and presence flags for a cartridge image
 	struct CartBank
 	{
 		bool hasL;

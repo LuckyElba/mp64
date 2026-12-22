@@ -20,6 +20,8 @@ OutputWindow::OutputWindow()
 {
 }
 
+//    Function OutputWindow::~OutputWindow
+//    Function Purpose: Marks the window destroying, destroys the HWND if valid, and releases GDI font handles
 OutputWindow::~OutputWindow()
 {
 	FDestroying = true;
@@ -40,6 +42,10 @@ OutputWindow::~OutputWindow()
 	}
 }
 
+//    Function OutputWindow::Create
+//    Function Purpose: Registers the reusable output window class once, creates the DPI-scaled window, and applies the active theme
+//    Function Inputs: owner - parent HWND; title - window caption; width/height - base dimensions at 96 DPI
+//    Function Output: true if window creation succeeded
 bool OutputWindow::Create(HWND owner, const wchar_t *title, int width, int height)
 {
 	static bool classRegistered = false;
@@ -76,6 +82,10 @@ bool OutputWindow::Create(HWND owner, const wchar_t *title, int width, int heigh
 	return FHwnd != nullptr;
 }
 
+//    Function OutputWindow::WndProc
+//    Function Purpose: Static Win32 window procedure binding the OutputWindow pointer on WM_NCCREATE and dispatching messages
+//    Function Inputs: hwnd/msg/wParam/lParam - standard Win32 message arguments
+//    Function Output: Message processing result
 LRESULT CALLBACK OutputWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	OutputWindow *self = nullptr;
@@ -97,6 +107,10 @@ LRESULT CALLBACK OutputWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARA
 	return ::DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+//    Function OutputWindow::HandleMessage
+//    Function Purpose: Manages fonts, read-only edit creation, resizing, theming, toolbar commands, and hide-on-close behavior
+//    Function Inputs: msg/wParam/lParam - Win32 message arguments
+//    Function Output: Message handling result
 LRESULT OutputWindow::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam)
 {
 	switch (msg)
@@ -200,6 +214,8 @@ void OutputWindow::OnToolbarCommand(WORD)
 {
 }
 
+//    Function OutputWindow::Show
+//    Function Purpose: Shows the output window at the top of the Z-order without stealing keyboard focus
 void OutputWindow::Show()
 {
 	if (FHwnd != nullptr && ::IsWindow(FHwnd))
@@ -230,6 +246,9 @@ void OutputWindow::SetTitle(const wchar_t *title)
 	}
 }
 
+//    Function OutputWindow::Output
+//    Function Purpose: Appends a string line to the output edit control if the window is alive
+//    Function Inputs: s - narrow UTF-8/ASCII string to append
 void OutputWindow::Output(const std::string &s)
 {
 	if (!IsAlive())
@@ -252,6 +271,9 @@ void OutputWindow::Output(int i)
 	Output(std::to_string(i));
 }
 
+//    Function OutputWindow::OutputHex
+//    Function Purpose: Formats an integer as 4-digit uppercase hex and appends it as a line
+//    Function Inputs: i - value to format
 void OutputWindow::OutputHex(int i)
 {
 	Output(AppHost::FormatPrintf("%04X", i));
@@ -265,6 +287,11 @@ void OutputWindow::ClearOutput()
 	}
 }
 
+//    Function OutputWindow::SaveToFile
+//    Function Purpose: Saves the full contents of the output edit control to a UTF-8 file
+//    Function Inputs: path - destination file path
+//    Function Output: true if file write succeeded; false otherwise
+//    Error handling: Returns false if window is not alive, file open fails, or stream reports an error
 bool OutputWindow::SaveToFile(const std::wstring &path) const
 {
 	if (!IsAlive())

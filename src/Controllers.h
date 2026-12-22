@@ -13,6 +13,8 @@
 #include <string>
 #include <vector>
 //---------------------------------------------------------------------------
+//    Data Structure ControllerDeviceType
+//    Purpose: Identifies the backend input API or device class assigned to a C64 control port
 enum class ControllerDeviceType : int
 {
 	None = 0,
@@ -22,12 +24,16 @@ enum class ControllerDeviceType : int
 	SonyHid = 4
 };
 
+//    Data Structure C64PortMode
+//    Purpose: Selects whether a C64 control port behaves as a digital joystick or analog paddles
 enum class C64PortMode : int
 {
 	Joystick = 0,
 	Paddles = 1
 };
 
+//    Data Structure InputSourceKind
+//    Purpose: Classifies the host input event bound to a C64 control slot (key, XInput, WinMM/SonyHID)
 enum class InputSourceKind : int
 {
 	None = 0,
@@ -42,12 +48,16 @@ enum class InputSourceKind : int
 	WinMMPovDir = 9
 };
 
+//    Data Structure ControlBinding
+//    Purpose: Pairs an InputSourceKind with its backend-specific key, button, axis, or POV code
 struct ControlBinding
 {
 	InputSourceKind kind;
 	int code;
 };
 
+//    Data Structure C64ControlSlot
+//    Purpose: Enumerates the 7 mappable C64 control actions per port (4 directions + 3 fire buttons)
 enum C64ControlSlot
 {
 	SlotTop = 0,
@@ -60,6 +70,8 @@ enum C64ControlSlot
 	SlotCount = 7
 };
 
+//    Data Structure C64PortMapping
+//    Purpose: Stores the complete mode, device identity, and slot bindings for one C64 control port
 struct C64PortMapping
 {
 	C64PortMode mode;
@@ -69,6 +81,8 @@ struct C64PortMapping
 	ControlBinding bindings[SlotCount];
 };
 
+//    Data Structure WindowsControllerEntry
+//    Purpose: Represents a selectable controller device listed in the Joystick Mapping dialog
 struct WindowsControllerEntry
 {
 	ControllerDeviceType deviceType;
@@ -76,6 +90,8 @@ struct WindowsControllerEntry
 	std::wstring displayName;
 };
 
+//    Data Structure JoyMappingWindow
+//    Purpose: Win32 configuration dialog for mapping keyboard, XInput, WinMM, and Sony HID devices to C64 ports 1 and 2
 class JoyMappingWindow
 {
 private:

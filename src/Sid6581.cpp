@@ -22,6 +22,10 @@ const unsigned int kRateCounterPeriod[16] = {
 	392u, 977u, 1954u, 3126u, 3907u, 11720u, 19532u, 31251u
 };
 
+//    Function ExpPeriodForEnv
+//    Function Purpose: Returns the SID exponential decay/release counter period corresponding to an 8-bit envelope level
+//    Function Inputs: env - current 8-bit envelope counter value (0x00..0xFF)
+//    Function Output: Exponential divider period (1, 2, 4, 8, 16, or 30)
 inline unsigned int ExpPeriodForEnv(unsigned char env)
 {
 	if (env == 0xFFu || env == 0x00u) return 1u;
@@ -33,6 +37,10 @@ inline unsigned int ExpPeriodForEnv(unsigned char env)
 	return 1u;
 }
 
+//    Function DecodeNoise12
+//    Function Purpose: Extracts the 8 tapped bits of the 23-bit SID noise LFSR and shifts them into a 12-bit waveform sample
+//    Function Inputs: lfsr - current 23-bit noise shift register state
+//    Function Output: 12-bit unsigned noise sample (bits 11..4 populated)
 inline unsigned short DecodeNoise12(unsigned int lfsr)
 {
 	const unsigned int bits =
@@ -55,6 +63,8 @@ typedef MMRESULT (WINAPI *PFN_waveOutReset)(HWAVEOUT);
 typedef MMRESULT (WINAPI *PFN_waveOutClose)(HWAVEOUT);
 } // namespace
 
+//    Data Structure SidAudioRing
+//    Purpose: Holds dynamically loaded WinMM waveOut function pointers, device handle, and circular PCM output buffers
 struct SidAudioRing
 {
 	HMODULE winmmMod;
@@ -70,6 +80,8 @@ struct SidAudioRing
 	bool openFailed;
 };
 
+//    Function mSid6581::mSid6581
+//    Function Purpose: Allocates the WinMM audio ring buffer structure and resets all SID registers and voices
 mSid6581::mSid6581()
 	: FAudio(nullptr),
 	  FSamplePos(0),
@@ -90,6 +102,9 @@ void mSid6581::SetModel(SidModel model)
 	FModel = model;
 }
 
+//    Function mSid6581::SetClockHz
+//    Function Purpose: Updates the reference PHI2 clock frequency used for sample-rate accumulation
+//    Function Inputs: phi2Hz - target system clock frequency in Hz (ignored if <= 0)
 void mSid6581::SetClockHz(double phi2Hz)
 {
 	if (phi2Hz > 0.0)
@@ -103,6 +118,8 @@ void mSid6581::SetMuted(bool muted)
 	FMuted = muted;
 }
 
+//    Function mSid6581::~mSid6581
+//    Function Purpose: Stops audio playback, unloads winmm.dll if loaded, and frees the audio ring structure
 mSid6581::~mSid6581()
 {
 	StopAudio();
@@ -115,6 +132,8 @@ mSid6581::~mSid6581()
 	FAudio = nullptr;
 }
 
+//    Function mSid6581::Reset
+//    Function Purpose: Resets all three voices, noise LFSR seeds, filter state, bus decay, and audio staging buffers
 void mSid6581::Reset()
 {
 	std::memset(Voices, 0, sizeof(Voices));
@@ -144,6 +163,10 @@ void mSid6581::Reset()
 	std::memset(FSampleScratch, 0, sizeof(FSampleScratch));
 }
 
+//    Function mSid6581::EnsureAudioOpen
+//    Function Purpose: Lazily loads winmm.dll waveOut entry points and opens a 44.1 kHz 16-bit mono PCM output device
+//    Function Output: true if waveOut is open and ready to accept buffers; false on failure
+//    Error handling: Latches openFailed and returns false if winmm loading, entry point lookup, or waveOutOpen fails
 bool mSid6581::EnsureAudioOpen()
 {
 	if (FAudio == nullptr)
@@ -210,6 +233,8 @@ bool mSid6581::EnsureAudioOpen()
 	return true;
 }
 
+//    Function mSid6581::StopAudio
+//    Function Purpose: Disables audio generation, resets and unprepares all queued waveOut headers, and closes the audio device
 void mSid6581::StopAudio()
 {
 	FAudioEnabled = false;
@@ -240,6 +265,10 @@ void mSid6581::StopAudio()
 	std::memset(FAudio->headers, 0, sizeof(FAudio->headers));
 }
 
+//    Function mSid6581::SetAudioEnabled
+//    Function Purpose: Enables real-time SID audio output (opening waveOut if needed) or stops playback when disabled
+//    Function Inputs: enabled - true to start audio output, false to stop
+//    Error handling: Leaves FAudioEnabled false if EnsureAudioOpen fails
 void mSid6581::SetAudioEnabled(bool enabled)
 {
 	if (enabled)
@@ -259,6 +288,9 @@ void mSid6581::SetAudioEnabled(bool enabled)
 	}
 }
 
+//    Function mSid6581::SubmitAudioBlock
+//    Function Purpose: Submits the filled PCM scratch buffer to an available waveOut slot and adjusts drift scaling based on queue depth
+//    Error handling: Drops the block if waveOut is closed or no free slot exists; unprepares header if waveOutWrite fails
 void mSid6581::SubmitAudioBlock()
 {
 	if (FAudio == nullptr || FAudio->waveOut == nullptr)
@@ -317,6 +349,9 @@ void mSid6581::SubmitAudioBlock()
 	}
 }
 
+//    Function mSid6581::StepVoices
+//    Function Purpose: Advances bus decay, voice phase accumulators, noise LFSRs, hard sync, ADSR envelopes, and combined waveforms by delta PHI2 cycles
+//    Function Inputs: delta - number of PHI2 cycles to simulate (ignored if <= 0)
 void mSid6581::StepVoices(int delta)
 {
 	if (delta <= 0)
@@ -512,6 +547,9 @@ void mSid6581::StepVoices(int delta)
 	}
 }
 
+//    Function mSid6581::GenerateSample
+//    Function Purpose: Mixes the three voices through the 2x-oversampled state-variable filter (6581/8580 curve), applies master volume and DC blocking, and clamps to 16-bit PCM
+//    Function Output: Signed 16-bit mono PCM audio sample (0 when muted)
 short mSid6581::GenerateSample()
 {
 	if (FMuted)
@@ -610,6 +648,9 @@ short mSid6581::GenerateSample()
 	return static_cast<short>(scaled);
 }
 
+//    Function mSid6581::Clock
+//    Function Purpose: Accumulates PHI2 cycles, steps voices up to sample boundaries, and emits/submits PCM samples when audio is enabled
+//    Function Inputs: phi2Cycles - number of elapsed PHI2 cycles (ignored if <= 0)
 void mSid6581::Clock(int phi2Cycles)
 {
 	if (phi2Cycles <= 0)
@@ -653,6 +694,8 @@ void mSid6581::Clock(int phi2Cycles)
 	}
 }
 
+//    Function mSid6581::FlushCycles
+//    Function Purpose: Forces all pending accumulated PHI2 cycles to execute immediately before a register access or state save
 void mSid6581::FlushCycles()
 {
 	if (PendingCycles <= 0)
@@ -681,6 +724,9 @@ void mSid6581::FlushCycles()
 	}
 }
 
+//    Function mSid6581::WriteRegister
+//    Function Purpose: Flushes pending cycles and applies a write to SID register $D400-$D41F (voice freq/PW/control/ADSR, filter, volume)
+//    Function Inputs: reg - register offset (masked to 0x00..0x1F); val - byte written
 void mSid6581::WriteRegister(unsigned char reg, unsigned char val)
 {
 	FlushCycles();
@@ -775,6 +821,10 @@ void mSid6581::WriteRegister(unsigned char reg, unsigned char val)
 	}
 }
 
+//    Function mSid6581::PeekRegister
+//    Function Purpose: Reads a SID register without flushing cycles (returns POTX/POTY, OSC3, ENV3, or decaying open-bus byte)
+//    Function Inputs: reg - register offset; potX/potY - paddle potentiometer values for the selected port
+//    Function Output: Register value observed on the bus
 unsigned char mSid6581::PeekRegister(unsigned char reg, unsigned char potX, unsigned char potY) const
 {
 	switch (reg & 0x1Fu)
@@ -787,6 +837,10 @@ unsigned char mSid6581::PeekRegister(unsigned char reg, unsigned char potX, unsi
 	}
 }
 
+//    Function mSid6581::ReadRegister
+//    Function Purpose: Flushes pending cycles to synchronize voice 3 output/envelope and reads a SID register
+//    Function Inputs: reg - register offset; potX/potY - paddle potentiometer values
+//    Function Output: Register value observed on the bus
 unsigned char mSid6581::ReadRegister(unsigned char reg, unsigned char potX, unsigned char potY)
 {
 	FlushCycles();
@@ -794,6 +848,9 @@ unsigned char mSid6581::ReadRegister(unsigned char reg, unsigned char potX, unsi
 }
 
 
+//    Function mSid6581::SaveState
+//    Function Purpose: Serializes SID model, raw registers, all three voice states, filter/DC state, and cycle accumulators into a binary blob
+//    Function Output: out - cleared and populated with serialized SID state bytes
 void mSid6581::SaveState(std::vector<uint8_t> &out) const
 {
 	out.clear();
@@ -844,6 +901,11 @@ void mSid6581::SaveState(std::vector<uint8_t> &out) const
 	writePod(SampleCycleAccum);
 }
 
+//    Function mSid6581::LoadState
+//    Function Purpose: Deserializes SID state from a binary blob, validating all reads into temporaries before committing
+//    Function Inputs: data - pointer to serialized bytes; size - length of buffer in bytes
+//    Function Output: true if state was fully parsed and applied; false otherwise
+//    Error handling: Rejects null/truncated input without mutating live SID state and clamps invalid enum values
 bool mSid6581::LoadState(const uint8_t *data, size_t size)
 {
 	if (data == nullptr || size == 0)

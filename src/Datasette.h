@@ -10,6 +10,8 @@
 
 class mEmulator;
 
+//    Data Structure mDatasette
+//    Purpose: Emulates the C64 1530 Datasette tape deck for .TAP pulse playback, motor/play/sense control, and state persistence
 class mDatasette
 {
 public:

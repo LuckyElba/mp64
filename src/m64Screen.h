@@ -20,6 +20,8 @@ struct ID2D1Factory;
 struct ID2D1HwndRenderTarget;
 struct ID2D1Bitmap;
 
+//    Data Structure ScreenWindow
+//    Purpose: Primary Direct2D-accelerated C64 display window owning frame/back buffers, scanline renderer, fullscreen state, keyboard routing, and context menu
 class ScreenWindow
 {
 private:

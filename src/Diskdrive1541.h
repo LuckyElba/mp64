@@ -15,9 +15,13 @@
 #include <string>
 #include <vector>
 //---------------------------------------------------------------------------
+//    Data Structure DiskDriveDialog
+//    Purpose: Modal Win32 file browser dialog for selecting and attaching .D64 and .G64 disk images to drive 1541
 class DiskDriveDialog
 {
 private:
+	//    Data Structure Entry
+	//    Purpose: Represents a single row (parent folder, subdirectory, or file) displayed in the disk browser ListView
 	struct Entry
 	{
 		std::wstring name;
@@ -72,6 +76,8 @@ public:
 	void EnsureDefaultFolder();
 };
 //---------------------------------------------------------------------------
+//    Data Structure D64DirEntry
+//    Purpose: Parsed 32-byte directory entry from a D64 disk image (file type, track/sector start, PETSCII name, block count, raw offset)
 struct D64DirEntry
 {
 	unsigned char fileType;
@@ -83,9 +89,13 @@ struct D64DirEntry
 	int dirEntryOffset;
 };
 
+//    Data Structure Virtual1541
+//    Purpose: High-level IEC serial bus and CBM DOS V2.6 virtual 1541 drive supporting .D64 read/write, directories, and DOS commands
 class Virtual1541
 {
 private:
+	//    Data Structure IecRole
+	//    Purpose: Tracks the active IEC bus addressing role assigned to this virtual 1541 device
 	enum IecRole
 	{
 		RoleIdle = 0,
@@ -94,6 +104,8 @@ private:
 		RoleOtherDevice
 	};
 
+	//    Data Structure IecBusState
+	//    Purpose: State machine states for the IEC serial bus receive/talk byte handshake protocol
 	enum IecBusState
 	{
 		BusIdle = 0,
@@ -114,6 +126,8 @@ private:
 		TalkWaitAck
 	};
 
+	//    Data Structure ChannelState
+	//    Purpose: Holds open/read/write buffer state and metadata for one of the 16 IEC secondary address channels
 	struct ChannelState
 	{
 		bool open;

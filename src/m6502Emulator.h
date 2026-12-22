@@ -20,6 +20,8 @@ bit 2  P.I  block IRQ Interrupts
 bit 1  P.Z  Zero
 bit 0  P.C  Carry
 */
+//    Data Structure mStatusFlag
+//    Purpose: Stores the unpacked 6502 processor status flags (P register) as individual byte fields
 class mStatusFlag
 {
 public:
@@ -35,6 +37,8 @@ public:
 	unsigned char GetFlag() const;
 	void SetFlag(unsigned char);
 };
+//    Data Structure mEmulator
+//    Purpose: Core C64 MOS 6502/6510 CPU, memory map, bus timing, and peripheral coordinator
 class mEmulator
 {
 public:
@@ -136,16 +140,23 @@ public:
 //---------------------------------------------------------------------------
 
 void BinToString(char *,int,int );
+//    Data Structure addType
+//    Purpose: Enumerates 6502 addressing modes used by the opcode table and disassembler
 enum addType {ZeropageX,Zeropage,Immediate,Absolute,
 			ZeropageY,ZeropageidX,AbsoluteY,AbsoluteX,
 			Branch,None,Indirect,UnknownOpcode};
 
 
+//    Data Structure command
+//    Purpose: Describes a single 6502 opcode entry (mnemonic, addressing mode, byte length, base cycle count)
 struct command {
     char cmd[4];
     unsigned short AddressType;
     unsigned short len;
     unsigned short timing;
+    //    Function command
+    //    Function Purpose: Initializes an opcode metadata entry from mnemonic, addressing mode, length, and cycle timing
+    //    Function Inputs: mn - 3-character opcode mnemonic string; am - addressing mode enum; ln - instruction byte length; ti - base cycle count
     command(const char* mn,unsigned short am,unsigned short ln,unsigned short ti){strncpy(cmd,mn,3);cmd[3]='\0';AddressType=am;len=ln;timing=ti;};
 };
 extern long long JifClock;

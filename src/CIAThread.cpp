@@ -17,6 +17,8 @@ namespace
 {
 const double kPhi2Hz = 985248.0;
 
+//    Data Structure KeyMapEntry
+//    Purpose: Maps an ASCII character to its C64 keyboard matrix column, row, and shift requirement
 struct KeyMapEntry
 {
 	char ch;
@@ -94,6 +96,8 @@ int gKeyReadPos = 0;
 int gKeyWritePos = 0;
 int gKeyCount = 0;
 
+//    Data Structure C64ShiftMode
+//    Purpose: Specifies whether a host virtual key preserves natural shift state or forces C64 Shift on or off
 enum class C64ShiftMode : unsigned char
 {
 	Natural = 0,
@@ -101,6 +105,8 @@ enum class C64ShiftMode : unsigned char
 	ForceShiftOff
 };
 
+//    Data Structure C64KeyMapping
+//    Purpose: Describes a mapped C64 matrix coordinate and shift mode for a host Windows virtual key
 struct C64KeyMapping
 {
 	unsigned char col;
@@ -108,6 +114,8 @@ struct C64KeyMapping
 	C64ShiftMode shiftMode;
 };
 
+//    Data Structure ActiveHostKey
+//    Purpose: Tracks live press/deferred-release state of a host key so fast taps remain visible to C64 KERNAL scans
 struct ActiveHostKey
 {
 	bool down;
@@ -125,12 +133,20 @@ std::atomic<uint64_t> gLiveMatrixBits(0xFFFFFFFFFFFFFFFFULL);
 std::atomic<int> gLiveActiveCount(0);
 std::atomic<bool> gHasPendingRelease(false);
 
+//    Function IsStandaloneModifierVk
+//    Function Purpose: Checks whether a virtual key code is a standalone Shift or Control modifier key
+//    Function Inputs: vk - Windows virtual-key code
+//    Function Output: true if vk is Shift or Control (left, right, or generic)
 bool IsStandaloneModifierVk(WORD vk)
 {
 	return vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT ||
 	       vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL;
 }
 
+//    Function MapVirtualKeyToC64
+//    Function Purpose: Translates a Windows virtual-key code and Shift state into a C64 keyboard matrix coordinate and shift mode
+//    Function Inputs: vk - Windows virtual-key code; shiftDown - true if Shift is currently held
+//    Function Output: outMap - resolved C64 key mapping; returns true if the key is mapped
 bool MapVirtualKeyToC64(WORD vk, bool shiftDown, C64KeyMapping &outMap)
 {
 	if (vk >= 'A' && vk <= 'Z')
@@ -278,6 +294,8 @@ bool MapVirtualKeyToC64(WORD vk, bool shiftDown, C64KeyMapping &outMap)
 	}
 }
 
+//    Function RebuildLiveMatrixLocked
+//    Function Purpose: Recomputes the atomic 64-bit active-low C64 keyboard matrix snapshot from gPressedKeys (caller holds gLiveKeyMutex)
 void RebuildLiveMatrixLocked()
 {
 	bool anyForceShiftOn = false;
@@ -331,6 +349,10 @@ void RebuildLiveMatrixLocked()
 	gLiveMatrixBits.store(bits, std::memory_order_release);
 }
 
+//    Function IsPendingReleaseExpired
+//    Function Purpose: Checks whether a deferred key release has exceeded its maximum hold window in CPU cycles or wall-clock time
+//    Function Inputs: entry - active host key entry pending release; nowMs - current GetTickCount64 timestamp
+//    Function Output: true if the deferred release should be completed immediately
 bool IsPendingReleaseExpired(const ActiveHostKey &entry, ULONGLONG nowMs)
 {
 	if (Emu != nullptr && entry.releaseCycle > 0ULL && Emu->TotalCycles >= entry.releaseCycle)
@@ -340,6 +362,8 @@ bool IsPendingReleaseExpired(const ActiveHostKey &entry, ULONGLONG nowMs)
 	return (nowMs - entry.releaseTickMs) >= 1500ULL;
 }
 
+//    Function ExpirePendingReleasesIfNeeded
+//    Function Purpose: Releases any host keys whose deferred-release timeout has expired and rebuilds the live matrix bitmask
 void ExpirePendingReleasesIfNeeded()
 {
 	if (!gHasPendingRelease.load(std::memory_order_acquire))
@@ -366,6 +390,9 @@ void ExpirePendingReleasesIfNeeded()
 	}
 }
 
+//    Function NotifyLiveMatrixScanRead
+//    Function Purpose: Increments seen-scan counters for pressed/pending keys when the C64 scans their column or row
+//    Function Inputs: effA/effB - effective CIA1 port A and B lines; readPortB - true for Port B read, false for Port A read
 void NotifyLiveMatrixScanRead(unsigned char effA, unsigned char effB, bool readPortB)
 {
 	if (gLiveActiveCount.load(std::memory_order_acquire) == 0)
@@ -390,6 +417,9 @@ void NotifyLiveMatrixScanRead(unsigned char effA, unsigned char effB, bool readP
 	}
 }
 
+//    Function NotifyLiveMatrixPortLinesChanged
+//    Function Purpose: Finalizes pending key releases once the C64 has scanned them at least twice and deselected their matrix lines (or expired)
+//    Function Inputs: effA/effB - effective CIA1 port A and B lines
 void NotifyLiveMatrixPortLinesChanged(unsigned char effA, unsigned char effB)
 {
 	if (!gHasPendingRelease.load(std::memory_order_acquire))
@@ -422,6 +452,9 @@ void NotifyLiveMatrixPortLinesChanged(unsigned char effA, unsigned char effB)
 	}
 }
 
+//    Function AllocateKeyBufferLocked
+//    Function Purpose: Reallocates and clears the circular queued-keypress buffer (caller holds gKeyBufferMutex)
+//    Function Inputs: size - desired buffer capacity (defaults to DefaultKeyBufferSize if <= 0)
 void AllocateKeyBufferLocked(int size)
 {
 	delete[] KeyBuffer;
@@ -438,6 +471,9 @@ void AllocateKeyBufferLocked(int size)
 	gKeyCount = 0;
 }
 
+//    Function PopKey
+//    Function Purpose: Dequeues the next buffered keypress from KeyBuffer under gKeyBufferMutex
+//    Function Output: outKey - dequeued C64Key; returns true if a key was available
 bool PopKey(C64Key &outKey)
 {
 	std::lock_guard<std::mutex> lock(gKeyBufferMutex);
@@ -452,6 +488,10 @@ bool PopKey(C64Key &outKey)
 	return true;
 }
 
+//    Function FormatKeyLabel
+//    Function Purpose: Converts a queued key character into a readable debug label (e.g., <RET>, <DEL>, <SPC>)
+//    Function Inputs: ch - key character
+//    Function Output: Human-readable label string
 std::string FormatKeyLabel(char ch)
 {
 	switch (ch)
@@ -469,6 +509,10 @@ std::string FormatKeyLabel(char ch)
 	}
 }
 
+//    Function IncrementBcd
+//    Function Purpose: Increments a packed two-digit BCD byte by 1 with decimal carry into the upper nibble
+//    Function Inputs: val - packed BCD byte
+//    Function Output: Incremented packed BCD byte
 unsigned char IncrementBcd(unsigned char val)
 {
 	return ((val & 0x0F) >= 9)
@@ -476,6 +520,10 @@ unsigned char IncrementBcd(unsigned char val)
 		: static_cast<unsigned char>(val + 1);
 }
 
+//    Function StepSingleTimer
+//    Function Purpose: Advances a single MOS 6526 16-bit timer (startup delay, continuous or one-shot reload, PB6/PB7 toggle/pulse) by ticks
+//    Function Inputs: timer/latch/ctrl/delay/pbToggle/pbPulse - timer state references; ticks - elapsed input ticks
+//    Function Output: Number of timer underflows that occurred during this step
 unsigned int StepSingleTimer(unsigned short &timer,
 							 unsigned short latch,
 							 unsigned char &ctrl,
@@ -532,12 +580,17 @@ unsigned int StepSingleTimer(unsigned short &timer,
 } // namespace
 
 //---------------------------------------------------------------------------
+//    Function InitKeyBuffer
+//    Function Purpose: Thread-safely initializes or resizes the global queued C64 keypress ring buffer
+//    Function Inputs: size - requested buffer capacity
 void InitKeyBuffer(int size)
 {
 	std::lock_guard<std::mutex> lock(gKeyBufferMutex);
 	AllocateKeyBufferLocked(size);
 }
 //---------------------------------------------------------------------------
+//    Function FreeKeyBuffer
+//    Function Purpose: Thread-safely deallocates the global queued C64 keypress ring buffer and resets indices
 void FreeKeyBuffer()
 {
 	std::lock_guard<std::mutex> lock(gKeyBufferMutex);
@@ -549,6 +602,11 @@ void FreeKeyBuffer()
 	gKeyCount = 0;
 }
 //---------------------------------------------------------------------------
+//    Function ConvertToC64Key
+//    Function Purpose: Maps a wide ASCII character (case-insensitive for letters) to a C64Key matrix entry
+//    Function Inputs: key - wide character to convert
+//    Function Output: outKey - populated C64Key; returns true if supported
+//    Error handling: Returns false for null, non-ASCII (> 0x7F), or unmapped characters
 bool ConvertToC64Key(wchar_t key, C64Key &outKey)
 {
 	outKey = {};
@@ -577,6 +635,11 @@ bool ConvertToC64Key(wchar_t key, C64Key &outKey)
 	return false;
 }
 //---------------------------------------------------------------------------
+//    Function SendKeypress
+//    Function Purpose: Converts a character to a C64Key and enqueues it into the keypress buffer for automated typing
+//    Function Inputs: key - wide character to enqueue
+//    Function Output: true if enqueued; false if unmapped or buffer is full
+//    Error handling: Lazily allocates KeyBuffer if uninitialized and rejects enqueue when full
 bool SendKeypress(wchar_t key)
 {
 	C64Key c64Key;
@@ -601,6 +664,11 @@ bool SendKeypress(wchar_t key)
 	return true;
 }
 //---------------------------------------------------------------------------
+//    Function HandleC64KeyDown
+//    Function Purpose: Records a live host key press into the C64 keyboard matrix, or triggers RESTORE NMI on Page Up (VK_PRIOR)
+//    Function Inputs: vk - Windows virtual-key code; shiftDown - current Shift modifier state
+//    Function Output: true if the key was handled by the C64 keyboard mapping
+//    Error handling: Ignores out-of-range virtual keys (>= 256) and auto-repeat presses for already-down keys
 bool HandleC64KeyDown(WORD vk, bool shiftDown)
 {
 	if (vk == VK_PRIOR)
@@ -648,6 +716,11 @@ bool HandleC64KeyDown(WORD vk, bool shiftDown)
 	return true;
 }
 //---------------------------------------------------------------------------
+//    Function HandleC64KeyUp
+//    Function Purpose: Releases a host key from the C64 keyboard matrix, deferring release for brief taps until scanned by the C64
+//    Function Inputs: vk - Windows virtual-key code
+//    Function Output: true if the key was tracked as pressed or pending release
+//    Error handling: Returns false for virtual keys >= 256
 bool HandleC64KeyUp(WORD vk)
 {
 	if (vk == VK_PRIOR)
@@ -684,6 +757,8 @@ bool HandleC64KeyUp(WORD vk)
 	return true;
 }
 //---------------------------------------------------------------------------
+//    Function ReleaseAllC64Keys
+//    Function Purpose: Clears all live pressed keys, RESTORE state, and resets the atomic keyboard matrix to all-released (all 1s)
 void ReleaseAllC64Keys()
 {
 	std::lock_guard<std::mutex> lock(gLiveKeyMutex);
@@ -694,6 +769,9 @@ void ReleaseAllC64Keys()
 	gLiveMatrixBits.store(0xFFFFFFFFFFFFFFFFULL, std::memory_order_release);
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::UpdateOutput
+//    Function Purpose: Drains queued CIA debug log messages onto the CIA Debug window (and 1541 messages onto the main debug window)
+//    Error handling: Returns early during shutdown/termination and checks window liveness before logging
 void MOS6526::UpdateOutput()
 {
 	std::deque<std::string> batch;
@@ -723,6 +801,9 @@ void MOS6526::UpdateOutput()
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::MOS6526
+//    Function Purpose: Initializes CIA registers to power-on defaults, creates synchronization events, and captures QPC timing baseline
+//    Function Inputs: CreateSuspended - legacy thread creation flag (unused in sync mode); baseAddr - I/O base ($DC00/$DD00); chipName - label for logs
 MOS6526::MOS6526(bool CreateSuspended, unsigned short baseAddr, const char *chipName)
 	: FReqEvent(nullptr),
 	  FDoneEvent(nullptr),
@@ -794,6 +875,8 @@ MOS6526::MOS6526(bool CreateSuspended, unsigned short baseAddr, const char *chip
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::~MOS6526
+//    Function Purpose: Stops the CIA worker state and closes all Win32 event handles
 MOS6526::~MOS6526()
 {
 	StopThread();
@@ -814,6 +897,8 @@ MOS6526::~MOS6526()
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::RequestStop
+//    Function Purpose: Signals the CIA to stop processing, deasserts its interrupt line, and sets the stop event
 void MOS6526::RequestStop()
 {
 	FStopRequested.store(true, std::memory_order_release);
@@ -824,6 +909,8 @@ void MOS6526::RequestStop()
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::StopThread
+//    Function Purpose: Requests stop and invokes the OnStopped hook exactly once
 void MOS6526::StopThread()
 {
 	RequestStop();
@@ -833,6 +920,10 @@ void MOS6526::StopThread()
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::FlushLogDirect
+//    Function Purpose: Writes a non-empty log message directly to the CIA debug window (and main window for 1541 events)
+//    Function Inputs: msg - log line to emit
+//    Error handling: Skips output if stopping, terminated, or target windows are not alive
 void MOS6526::FlushLogDirect(const std::string &msg)
 {
 	if (msg.empty() || FStopRequested.load(std::memory_order_acquire) || AppHost::IsTerminated())
@@ -850,6 +941,11 @@ void MOS6526::FlushLogDirect(const std::string &msg)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::ReadRegister
+//    Function Purpose: Reads a CIA register ($00-$0F) synchronously in sync mode or via event handshake in threaded mode
+//    Function Inputs: reg - register offset (masked to 0x0F)
+//    Function Output: Byte value read from the register
+//    Error handling: Falls back to Emu->ioMem (or 0xFF) if stopping, missing event handles, or wait timeout occurs
 unsigned char MOS6526::ReadRegister(unsigned char reg)
 {
 	unsigned char regIdx = static_cast<unsigned char>(reg & 0x0F);
@@ -884,6 +980,10 @@ unsigned char MOS6526::ReadRegister(unsigned char reg)
 	return (Emu != nullptr) ? Emu->ioMem[(FBaseAddr - 0xD000u) + regIdx] : 0xFF;
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::WriteRegister
+//    Function Purpose: Writes a CIA register ($00-$0F) synchronously in sync mode or via event handshake in threaded mode
+//    Function Inputs: reg - register offset (masked to 0x0F); val - byte value to write
+//    Error handling: Silently ignores writes when stopping or missing event handles
 void MOS6526::WriteRegister(unsigned char reg, unsigned char val)
 {
 	if (FSyncMode)
@@ -914,6 +1014,9 @@ void MOS6526::WriteRegister(unsigned char reg, unsigned char val)
 	WaitForMultipleObjects(2, waits, FALSE, 2000);
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::SetPhi2Hz
+//    Function Purpose: Updates the reference PHI2 clock rate used to advance the Time-Of-Day (TOD) clock
+//    Function Inputs: hz - system PHI2 clock frequency in Hz (ignored if <= 0)
 void MOS6526::SetPhi2Hz(double hz)
 {
 	if (hz > 0.0)
@@ -922,6 +1025,10 @@ void MOS6526::SetPhi2Hz(double hz)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::ClockCycles
+//    Function Purpose: Steps CIA timers, pending pin events (FLAG, CNT, SDR), and the TOD clock by phi2Cycles
+//    Function Inputs: phi2Cycles - number of elapsed CPU PHI2 cycles
+//    Error handling: Returns immediately when stopping
 void MOS6526::ClockCycles(unsigned int phi2Cycles)
 {
 	if (FStopRequested.load(std::memory_order_acquire))
@@ -1006,6 +1113,10 @@ void MOS6526::OnStopped()
 {
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::ApplyTimerPortBOutputs
+//    Function Purpose: Overrides Port B bits 6 and/or 7 with Timer A/B output toggle or pulse state when enabled in CRA/CRB
+//    Function Inputs: portb - base Port B byte value
+//    Function Output: Port B byte with timer outputs applied
 unsigned char MOS6526::ApplyTimerPortBOutputs(unsigned char portb) const
 {
 	if (FCra & 0x02)
@@ -1035,6 +1146,9 @@ unsigned char MOS6526::ApplyTimerPortBOutputs(unsigned char portb) const
 	return portb;
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::SetInterruptAsserted
+//    Function Purpose: Updates FIrqAsserted and invokes OnInterruptLineChanged on edge transitions
+//    Function Inputs: asserted - desired interrupt line state
 void MOS6526::SetInterruptAsserted(bool asserted)
 {
 	bool prev = FIrqAsserted;
@@ -1045,6 +1159,9 @@ void MOS6526::SetInterruptAsserted(bool asserted)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::RaiseInterrupt
+//    Function Purpose: Latches an interrupt source bit in ICR data and asserts the interrupt line if unmasked
+//    Function Inputs: bit - interrupt source bitmask (0x01..0x10)
 void MOS6526::RaiseInterrupt(unsigned char bit)
 {
 	FIcrData |= static_cast<unsigned char>(bit & 0x1F);
@@ -1054,6 +1171,9 @@ void MOS6526::RaiseInterrupt(unsigned char bit)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::CheckTodAlarm
+//    Function Purpose: Compares the current TOD registers against the alarm registers and raises ICR bit 2 on match
+//    Function Output: logMsg - receives alarm log string when triggered and logMsg is empty
 void MOS6526::CheckTodAlarm(std::string &logMsg)
 {
 	if ((FTod10ths & 0x0F) == (FAlarm10ths & 0x0F) &&
@@ -1070,6 +1190,9 @@ void MOS6526::CheckTodAlarm(std::string &logMsg)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::IncrementTodTenth
+//    Function Purpose: Increments the BCD Time-Of-Day clock by 0.1s with sec/min/12-hour AM/PM rollover and checks the alarm
+//    Function Output: logMsg - receives alarm message if triggered
 void MOS6526::IncrementTodTenth(std::string &logMsg)
 {
 	FTod10ths++;
@@ -1101,6 +1224,9 @@ void MOS6526::IncrementTodTenth(std::string &logMsg)
 	CheckTodAlarm(logMsg);
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::StepTimerB
+//    Function Purpose: Advances Timer B (respecting the one-shot guard reads window) and raises ICR bit 1 on underflow
+//    Function Inputs: ticks - elapsed Timer B input ticks; logMsg - unused log buffer
 void MOS6526::StepTimerB(unsigned int ticks, std::string &logMsg)
 {
 	(void)logMsg;
@@ -1118,6 +1244,10 @@ void MOS6526::StepTimerB(unsigned int ticks, std::string &logMsg)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::StepTimers
+//    Function Purpose: Processes pending FLAG/SDR/CNT pin events, steps Timer A (including SDR output shifting), and steps Timer B from its configured clock source
+//    Function Inputs: cycles - elapsed PHI2 cycles
+//    Function Output: logMsg - receives any diagnostic log text
 void MOS6526::StepTimers(unsigned int cycles, std::string &logMsg)
 {
 	if (FFlagPinPending.exchange(false, std::memory_order_acq_rel))
@@ -1162,6 +1292,9 @@ void MOS6526::StepTimers(unsigned int cycles, std::string &logMsg)
 	StepTimerB(ticksB, logMsg);
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::AdvanceClocks
+//    Function Purpose: Advances timers and TOD clock using wall-clock QPC delta (used by threaded Execute loop, clamped to 50ms)
+//    Function Output: logMsg - receives any diagnostic log text
 void MOS6526::AdvanceClocks(std::string &logMsg)
 {
 	LARGE_INTEGER now;
@@ -1196,6 +1329,10 @@ void MOS6526::AdvanceClocks(std::string &logMsg)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::HandleRead
+//    Function Purpose: Executes a CIA register read with full side effects (TOD latch/unlatch, ICR clear, port read callbacks)
+//    Function Inputs: reg - register offset (0x00..0x0F)
+//    Function Output: logMsg - receives optional log message; returns register value
 unsigned char MOS6526::HandleRead(unsigned char reg, std::string &logMsg)
 {
 	(void)logMsg;
@@ -1257,6 +1394,10 @@ unsigned char MOS6526::HandleRead(unsigned char reg, std::string &logMsg)
 	return 0xFF;
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::HandleWrite
+//    Function Purpose: Executes a CIA register write covering ports, DDRs, timer latches/strobe/delays, TOD/alarm, SDR, ICR mask, and CRA/CRB
+//    Function Inputs: reg - register offset (0x00..0x0F); val - byte value written
+//    Function Output: logMsg - receives diagnostic log message for notable state changes
 void MOS6526::HandleWrite(unsigned char reg, unsigned char val, std::string &logMsg)
 {
 	switch (reg & 0x0F)
@@ -1433,6 +1574,9 @@ void MOS6526::HandleWrite(unsigned char reg, unsigned char val, std::string &log
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::SyncRegistersToMem64
+//    Function Purpose: Mirrors all 16 live CIA register values into Emu->ioMem for side-effect-free inspection/peeks
+//    Error handling: Returns immediately if Emu is null
 void MOS6526::SyncRegistersToMem64() const
 {
 	if (Emu == nullptr)
@@ -1458,6 +1602,10 @@ void MOS6526::SyncRegistersToMem64() const
 	Emu->ioMem[ioBase + 0x0F] = static_cast<unsigned char>(FCrb & ~0x10);
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::QueueLog
+//    Function Purpose: Appends a log string to the mutex-protected queue and posts WM_M64_CIA_LOG to the debug window
+//    Function Inputs: msg - log line to enqueue
+//    Error handling: Skips empty messages, stopped state, and null debug window handles
 void MOS6526::QueueLog(const std::string &msg)
 {
 	if (msg.empty() || FStopRequested.load(std::memory_order_acquire))
@@ -1474,6 +1622,9 @@ void MOS6526::QueueLog(const std::string &msg)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function MOS6526::Execute
+//    Function Purpose: Worker-thread event loop servicing register read/write requests and advancing clocks until stop is signaled
+//    Error handling: Marks stop requested and exits immediately if event handles are missing
 void MOS6526::Execute()
 {
 	if (FStopEvent == nullptr || FReqEvent == nullptr)
@@ -1533,6 +1684,9 @@ void MOS6526::Execute()
 	}
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::CIA1
+//    Function Purpose: Initializes CIA1 at base address $DC00, clears the keyboard matrix, and syncs registers to ioMem
+//    Function Inputs: CreateSuspended - legacy thread creation flag
 CIA1::CIA1(bool CreateSuspended)
 	: MOS6526(CreateSuspended, 0xDC00, "CIA1"),
 	  FJoy1Mask(0xFF),
@@ -1561,6 +1715,9 @@ bool CIA1::IsIRQAsserted() const
 	return FIntLine.load(std::memory_order_acquire);
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::SetJoystickPort1
+//    Function Purpose: Updates joystick port 1 active-low input mask and notifies VIC-II light pen line (bit 4)
+//    Function Inputs: mask - active-low joystick bitmask (0 = pressed, 1 = released)
 void CIA1::SetJoystickPort1(unsigned char mask)
 {
 	FJoy1Mask.store(mask, std::memory_order_release);
@@ -1571,6 +1728,9 @@ void CIA1::SetJoystickPort1(unsigned char mask)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::OnPortBWrite
+//    Function Purpose: Updates deferred key release tracking and light pen pin state after writing CIA1 Port B ($DC01)
+//    Function Inputs: val - byte written; logMsg - unused log buffer
 void CIA1::OnPortBWrite(unsigned char val, std::string &logMsg)
 {
 	(void)val;
@@ -1585,6 +1745,9 @@ void CIA1::OnPortBWrite(unsigned char val, std::string &logMsg)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::OnDdrAWrite
+//    Function Purpose: Re-evaluates deferred key releases when CIA1 DDR A ($DC02) changes line directions
+//    Function Inputs: val - byte written; logMsg - unused log buffer
 void CIA1::OnDdrAWrite(unsigned char val, std::string &logMsg)
 {
 	(void)val;
@@ -1594,6 +1757,9 @@ void CIA1::OnDdrAWrite(unsigned char val, std::string &logMsg)
 	NotifyLiveMatrixPortLinesChanged(effA, effB);
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::OnDdrBWrite
+//    Function Purpose: Re-evaluates deferred key releases and light pen pin state when CIA1 DDR B ($DC03) changes
+//    Function Inputs: val - byte written; logMsg - unused log buffer
 void CIA1::OnDdrBWrite(unsigned char val, std::string &logMsg)
 {
 	(void)val;
@@ -1613,6 +1779,8 @@ void CIA1::SetJoystickPort2(unsigned char mask)
 	FJoy2Mask.store(mask, std::memory_order_release);
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::ClearMatrix
+//    Function Purpose: Sets all 8 columns of the queued-key keyboard matrix to 0xFF (no keys pressed)
 void CIA1::ClearMatrix()
 {
 	for (int i = 0; i < 8; i++)
@@ -1621,6 +1789,9 @@ void CIA1::ClearMatrix()
 	}
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::ApplyKeyToMatrix
+//    Function Purpose: Clears the queued-key matrix and pulls down the column/row bits (plus Shift if needed) for a single C64Key
+//    Function Inputs: key - queued C64Key to press
 void CIA1::ApplyKeyToMatrix(const C64Key &key)
 {
 	ClearMatrix();
@@ -1631,6 +1802,10 @@ void CIA1::ApplyKeyToMatrix(const C64Key &key)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::EvalPortB
+//    Function Purpose: Evaluates active-low keyboard matrix row outputs pulled low by columns selected in effA
+//    Function Inputs: effA - effective Port A line levels
+//    Function Output: 8-bit active-low Port B keyboard matrix reading
 unsigned char CIA1::EvalPortB(unsigned char effA) const
 {
 	uint64_t liveBits = gLiveMatrixBits.load(std::memory_order_acquire);
@@ -1647,6 +1822,9 @@ unsigned char CIA1::EvalPortB(unsigned char effA) const
 	return portb;
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::ReadPortA
+//    Function Purpose: Computes effective CIA1 Port A ($DC00) reading combining DDR, joystick port 2, and reverse keyboard matrix scan
+//    Function Output: 8-bit effective Port A value
 unsigned char CIA1::ReadPortA() const
 {
 	ExpirePendingReleasesIfNeeded();
@@ -1665,6 +1843,9 @@ unsigned char CIA1::ReadPortA() const
 	return effA;
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::ReadPortB
+//    Function Purpose: Computes effective CIA1 Port B ($DC01) reading combining DDR, joystick port 1, keyboard matrix, and Timer A/B outputs
+//    Function Output: 8-bit effective Port B value
 unsigned char CIA1::ReadPortB() const
 {
 	ExpirePendingReleasesIfNeeded();
@@ -1690,6 +1871,10 @@ void CIA1::OnPortBRead(std::string &logMsg)
 	NotifyLiveMatrixScanRead(effA, effB, true);
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::OnPortAWrite
+//    Function Purpose: Notifies live keyboard scan tracking and steps queued keypress injection on Port A scan-start writes
+//    Function Inputs: val - byte written to $DC00
+//    Function Output: logMsg - receives first-activation log message
 void CIA1::OnPortAWrite(unsigned char val, std::string &logMsg)
 {
 	unsigned char effA = static_cast<unsigned char>((FPra | static_cast<unsigned char>(~FDdra)) & FJoy2Mask.load(std::memory_order_acquire));
@@ -1701,6 +1886,9 @@ void CIA1::OnPortAWrite(unsigned char val, std::string &logMsg)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function CIA1::AdvanceKeyboardOnScanStart
+//    Function Purpose: Alternates releasing the previous queued key and popping/pressing the next queued key at each keyboard scan cycle
+//    Function Output: logMsg - receives initial CIA1 activation message on first call
 void CIA1::AdvanceKeyboardOnScanStart(std::string &logMsg)
 {
 	if (!FInitializedLogged)
@@ -1732,6 +1920,9 @@ void CIA1::AdvanceKeyboardOnScanStart(std::string &logMsg)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function CIA2::CIA2
+//    Function Purpose: Initializes CIA2 at base address $DD00, resets IEC lines if attached, and synchronizes VIC bank and ports
+//    Function Inputs: CreateSuspended - legacy thread flag; iecDrive - optional Virtual1541 drive pointer
 CIA2::CIA2(bool CreateSuspended, Virtual1541 *iecDrive)
 	: MOS6526(CreateSuspended, 0xDD00, "CIA2"),
 	  FIecDrive(iecDrive),
@@ -1758,12 +1949,18 @@ CIA2::~CIA2()
 	StopThread();
 }
 //---------------------------------------------------------------------------
+//    Function CIA2::SetTrue1541
+//    Function Purpose: Binds (or detaches) a hardware-level True1541 drive and resynchronizes IEC Port A lines
+//    Function Inputs: hwDrive - pointer to True1541 instance or nullptr
 void CIA2::SetTrue1541(True1541 *hwDrive)
 {
 	FTrue1541 = hwDrive;
 	SyncPortAState(nullptr);
 }
 //---------------------------------------------------------------------------
+//    Function CIA2::SyncPortAState
+//    Function Purpose: Updates cached Port A output, 16KB VIC-II bank/base address, and forwards ATN/CLK/DATA lines to the active 1541 drive
+//    Function Output: logMsg - optional pointer receiving bank-change and IEC log messages
 void CIA2::SyncPortAState(std::string *logMsg)
 {
 	unsigned char effA = static_cast<unsigned char>(FPra | static_cast<unsigned char>(~FDdra));
@@ -1802,12 +1999,17 @@ void CIA2::SyncPortAState(std::string *logMsg)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function CIA2::UpdatePortBOutput
+//    Function Purpose: Recomputes and caches CIA2 Port B output including Timer A/B PB6/PB7 overrides
 void CIA2::UpdatePortBOutput()
 {
 	unsigned char effB = static_cast<unsigned char>(FPrb | static_cast<unsigned char>(~FDdrb));
 	FPortBOutput.store(ApplyTimerPortBOutputs(effB), std::memory_order_release);
 }
 //---------------------------------------------------------------------------
+//    Function CIA2::ReadPortA
+//    Function Purpose: Computes effective CIA2 Port A ($DD00) value combining output latches with open-collector IEC CLK/DATA inputs from the 1541
+//    Function Output: 8-bit effective Port A value
 unsigned char CIA2::ReadPortA() const
 {
 	unsigned char effA = static_cast<unsigned char>(FPra | static_cast<unsigned char>(~FDdra));
@@ -1829,6 +2031,9 @@ unsigned char CIA2::ReadPortA() const
 	return static_cast<unsigned char>((effA & FDdra) | (busInputs & static_cast<unsigned char>(~FDdra)));
 }
 //---------------------------------------------------------------------------
+//    Function CIA2::ReadPortB
+//    Function Purpose: Computes effective CIA2 Port B ($DD01) value combining DDR, user port input mask, and timer outputs
+//    Function Output: 8-bit effective Port B value
 unsigned char CIA2::ReadPortB() const
 {
 	unsigned char portb = static_cast<unsigned char>((FPrb | static_cast<unsigned char>(~FDdrb)) & FUserPortBMask.load(std::memory_order_acquire));
@@ -1869,6 +2074,9 @@ void CIA2::OnDdrBWrite(unsigned char val, std::string &logMsg)
 	UpdatePortBOutput();
 }
 //---------------------------------------------------------------------------
+//    Function CIA2::OnInterruptLineChanged
+//    Function Purpose: Updates CIA2 interrupt state and latches a pending NMI edge on assertion
+//    Function Inputs: asserted - true when CIA2 asserts its active-low NMI line
 void CIA2::OnInterruptLineChanged(bool asserted)
 {
 	FIntLine.store(asserted, std::memory_order_release);
@@ -1878,6 +2086,8 @@ void CIA2::OnInterruptLineChanged(bool asserted)
 	}
 }
 //---------------------------------------------------------------------------
+//    Function CIA2::OnStopped
+//    Function Purpose: Clears pending NMI state and releases IEC bus lines on the attached 1541 drive(s)
 void CIA2::OnStopped()
 {
 	FNmiEdgePending.store(false, std::memory_order_release);
@@ -1911,6 +2121,8 @@ bool CIA2::ConsumePendingNMI()
 	return FNmiEdgePending.exchange(false, std::memory_order_acq_rel);
 }
 //---------------------------------------------------------------------------
+//    Function CIA2::TriggerRestoreNMI
+//    Function Purpose: Latches an NMI edge for the C64 RESTORE key when NMI is not already asserted and logs the event
 void CIA2::TriggerRestoreNMI()
 {
 	if (!IsNMIAsserted())
@@ -1952,6 +2164,9 @@ Virtual1541 *CIA2::GetIecDrive() const
 //---------------------------------------------------------------------------
 
 
+//    Function MOS6526::SaveState
+//    Function Purpose: Serializes all CIA ports, DDRs, timers, TOD/alarm registers, SDR, ICR, accumulators, and pending pin flags
+//    Function Output: out - cleared and filled with serialized CIA state
 void MOS6526::SaveState(std::vector<uint8_t> &out) const
 {
 	out.clear();
@@ -2017,6 +2232,11 @@ void MOS6526::SaveState(std::vector<uint8_t> &out) const
 	writePod(sdrByte);
 }
 
+//    Function MOS6526::LoadState
+//    Function Purpose: Restores MOS 6526 state from a binary blob, validating all fields into temporaries before committing and syncing ioMem
+//    Function Inputs: data - serialized buffer; size - buffer length in bytes
+//    Function Output: true if restored successfully; false on null or truncated input
+//    Error handling: Leaves live CIA state untouched if any field read fails
 bool MOS6526::LoadState(const uint8_t *data, size_t size)
 {
 	if (data == nullptr || size == 0)
@@ -2121,6 +2341,9 @@ bool MOS6526::LoadState(const uint8_t *data, size_t size)
 	return true;
 }
 
+//    Function CIA2::SaveState
+//    Function Purpose: Serializes base MOS6526 state plus CIA2-specific VIC bank, pending NMI edge, and cached Port A/B outputs
+//    Function Output: out - populated with base + CIA2 extension bytes
 void CIA2::SaveState(std::vector<uint8_t> &out) const
 {
 	MOS6526::SaveState(out);
@@ -2142,6 +2365,11 @@ void CIA2::SaveState(std::vector<uint8_t> &out) const
 	writePod(portBOut);
 }
 
+//    Function CIA2::LoadState
+//    Function Purpose: Restores base MOS6526 state and trailing CIA2 extension fields, then refreshes ioMem and Port B output
+//    Function Inputs: data - serialized buffer; size - buffer length in bytes
+//    Function Output: true on success; false if null, too short, or base LoadState fails
+//    Error handling: Validates minimum extension size before delegating to MOS6526::LoadState
 bool CIA2::LoadState(const uint8_t *data, size_t size)
 {
 	constexpr size_t kExtraBytes = sizeof(uint8_t) + sizeof(uint16_t) + sizeof(uint8_t) * 3u;

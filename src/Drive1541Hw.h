@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+//    Data Structure True1541
+//    Purpose: Cycle-level Commodore 1541 floppy drive emulator with 6502 CPU, dual 6522 VIAs, IEC bus interface, and GCR track mechanics
 class True1541
 {
 public:
@@ -36,6 +38,8 @@ public:
 	bool LoadState(const uint8_t *data, size_t size);
 
 private:
+	//    Data Structure Via6522
+	//    Purpose: Holds register, timer, shift register, and interrupt state for one MOS 6522 VIA inside the 1541 drive
 	struct Via6522
 	{
 		unsigned char ora;

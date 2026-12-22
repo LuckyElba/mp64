@@ -20,6 +20,8 @@
 //---------------------------------------------------------------------------
 namespace
 {
+	//    Data Structure HidP_Caps_Raw
+	//    Purpose: ABI-compatible mirror of Windows HIDP_CAPS for dynamically resolved HidP_GetCaps calls
 	struct HidP_Caps_Raw
 	{
 		USHORT Usage;
@@ -47,6 +49,8 @@ namespace
 	using PFN_HidD_SetOutputReport = BOOLEAN(WINAPI *)(HANDLE, PVOID, ULONG);
 	using PFN_HidP_GetCaps = LONG(WINAPI *)(void *, HidP_Caps_Raw *);
 
+	//    Data Structure HidApi
+	//    Purpose: Holds dynamically loaded hid.dll module handle and function pointers for metadata and report I/O
 	struct HidApi
 	{
 		bool initialized = false;
@@ -61,6 +65,8 @@ namespace
 
 	HidApi gHidApi;
 
+	//    Function EnsureHidApiLoaded
+	//    Function Purpose: Lazily loads hid.dll and resolves required HidD_*/HidP_* function pointers once
 	void EnsureHidApiLoaded()
 	{
 		if (gHidApi.initialized)
@@ -86,6 +92,10 @@ namespace
 		}
 	}
 
+	//    Function ScaleStickByte
+	//    Function Purpose: Converts an unsigned 8-bit thumbstick report byte (0..255) into a clamped signed percentage (-100..+100)
+	//    Function Inputs: raw - raw thumbstick byte
+	//    Function Output: Scaled integer in [-100, +100]
 	inline int ScaleStickByte(uint8_t raw)
 	{
 		// 0 -> -100, 127/128 -> ~0, 255 -> +100
@@ -96,6 +106,10 @@ namespace
 		return v;
 	}
 
+	//    Function ScaleTriggerByte
+	//    Function Purpose: Converts an unsigned 8-bit analog trigger byte (0..255) into a clamped percentage (0..100)
+	//    Function Inputs: raw - raw trigger byte
+	//    Function Output: Scaled integer in [0, 100]
 	inline int ScaleTriggerByte(uint8_t raw)
 	{
 		// Resting trigger is 0 -> 0; fully pulled 255 -> 100
@@ -105,6 +119,10 @@ namespace
 		return v;
 	}
 
+	//    Function DecodeHatPov
+	//    Function Purpose: Converts a 4-bit Sony D-Pad hat nibble (0..7) into WinMM POV hundredths of a degree
+	//    Function Inputs: hat - raw 4-bit hat value
+	//    Function Output: Angle in [0, 31500] or SONY_POV_CENTERED if neutral
 	inline uint32_t DecodeHatPov(uint8_t hat)
 	{
 		if (hat <= 7u)
@@ -114,6 +132,10 @@ namespace
 		return SONY_POV_CENTERED;
 	}
 
+	//    Function DecodeSonyButtons
+	//    Function Purpose: Unpacks the 3 Sony HID button bytes into a SONY_BTN_* bitmask
+	//    Function Inputs: b0/b1/b2 - raw button report bytes; isDualSense - enables Mute button decoding
+	//    Function Output: Combined 32-bit SONY_BTN_* flag mask
 	inline uint32_t DecodeSonyButtons(uint8_t b0, uint8_t b1, uint8_t b2, bool isDualSense)
 	{
 		uint32_t btns = 0;
@@ -137,6 +159,10 @@ namespace
 		return btns;
 	}
 
+	//    Function DefaultSonyName
+	//    Function Purpose: Returns a fallback human-readable controller name for a supported Sony USB PID
+	//    Function Inputs: pid - USB product ID
+	//    Function Output: Default wide controller display name
 	std::wstring DefaultSonyName(uint16_t pid)
 	{
 		switch (pid)
@@ -150,6 +176,8 @@ namespace
 		}
 	}
 
+	//    Data Structure DiscoveredHidDevice
+	//    Purpose: Temporary metadata record gathered for each Sony gamepad found by Raw Input enumeration
 	struct DiscoveredHidDevice
 	{
 		std::wstring path;
@@ -162,6 +190,10 @@ namespace
 		bool metadataQueried = false;
 	};
 
+	//    Function ScanSonyHidDevices
+	//    Function Purpose: Enumerates supported Sony HID gamepads via Raw Input and queries metadata only for paths not already open
+	//    Function Inputs: alreadyOpenPaths - device paths currently streaming (skipped for control requests to protect BT links)
+	//    Function Output: Path-sorted list of discovered Sony HID devices
 	std::vector<DiscoveredHidDevice> ScanSonyHidDevices(const std::vector<std::wstring> &alreadyOpenPaths)
 	{
 		EnsureHidApiLoaded();
@@ -295,6 +327,10 @@ namespace
 } // namespace
 
 //---------------------------------------------------------------------------
+//    Function IsSupportedSonyPid
+//    Function Purpose: Checks whether a USB PID belongs to a supported DualSense, DualSense Edge, or DualShock 4 controller
+//    Function Inputs: pid - USB product ID
+//    Function Output: true if supported
 bool IsSupportedSonyPid(uint16_t pid)
 {
 	switch (pid)
@@ -310,11 +346,20 @@ bool IsSupportedSonyPid(uint16_t pid)
 	}
 }
 
+//    Function IsDualSensePid
+//    Function Purpose: Checks whether a USB PID identifies a DualSense or DualSense Edge controller
+//    Function Inputs: pid - USB product ID
+//    Function Output: true for DualSense family PIDs
 bool IsDualSensePid(uint16_t pid)
 {
 	return pid == SONY_PID_DUALSENSE || pid == SONY_PID_DS_EDGE;
 }
 
+//    Function ParseSonyHidReport
+//    Function Purpose: Decodes DualSense/DualShock 4 USB and Bluetooth input reports (0x01, 0x11, 0x31) into normalized SonyHidState
+//    Function Inputs: pid - device PID; inputReportLen - expected report length; buf/len - raw HID report bytes
+//    Function Output: outState - populated controller state; returns true if report was recognized and parsed
+//    Error handling: Rejects null pointers, short buffers, and unknown report IDs without mutating outState
 bool ParseSonyHidReport(
 	uint16_t pid,
 	uint16_t inputReportLen,
@@ -409,6 +454,10 @@ bool ParseSonyHidReport(
 	return true;
 }
 
+//    Function ComputeDualSenseBtCrc32
+//    Function Purpose: Computes the DualSense Bluetooth output report CRC-32 seeded with HID transaction header 0xA2
+//    Function Inputs: reportBytes - report payload bytes before trailing CRC; len - payload length
+//    Function Output: 32-bit CRC-32 value
 uint32_t ComputeDualSenseBtCrc32(const uint8_t *reportBytes, size_t len)
 {
 	auto updateCrc = [](uint32_t crc, uint8_t byte) -> uint32_t {
@@ -440,6 +489,10 @@ uint32_t ComputeDualSenseBtCrc32(const uint8_t *reportBytes, size_t len)
 	return ~crc;
 }
 
+//    Function BuildDualSenseBtOutputReport0x31
+//    Function Purpose: Builds a 78-byte DualSense Bluetooth output report (0x31) with sequence tag, LED/lightbar settings, and trailing CRC-32
+//    Function Inputs: seq - rolling 4-bit sequence counter; releaseLightbarAnim - true to stop boot pulse; playerLedMask - player LED bits; r/g/b - lightbar color
+//    Function Output: out78 - filled 78-byte Bluetooth output report buffer
 void BuildDualSenseBtOutputReport0x31(
 	uint8_t seq,
 	bool releaseLightbarAnim,
@@ -479,8 +532,12 @@ void BuildDualSenseBtOutputReport0x31(
 }
 
 //---------------------------------------------------------------------------
+//    Data Structure SonyHidManager::Impl
+//    Purpose: Private implementation owning open overlapped HID handles, device snapshot list, stop event, and background reader thread
 struct SonyHidManager::Impl
 {
+	//    Data Structure DeviceSlot
+	//    Purpose: Tracks one connected Sony HID controller's metadata, overlapped I/O handles, read buffer, and latest parsed state
 	struct DeviceSlot
 	{
 		std::wstring path;
@@ -511,6 +568,9 @@ struct SonyHidManager::Impl
 	std::atomic<bool> started{ false };
 	std::atomic<bool> stopping{ false };
 
+	//    Function CloseSlotHandle
+	//    Function Purpose: Cancels any pending overlapped read, waits for completion, and closes device and event handles for a slot
+	//    Function Inputs: slot - device slot to tear down
 	void CloseSlotHandle(DeviceSlot &slot)
 	{
 		if (slot.handle != INVALID_HANDLE_VALUE)
@@ -538,6 +598,10 @@ struct SonyHidManager::Impl
 		slot.canWrite = false;
 	}
 
+	//    Function SendDualSenseBtOutput
+	//    Function Purpose: Transmits a 0x31 Bluetooth output report (lightbar/LED init or keep-alive) to a DualSense controller
+	//    Function Inputs: slot - target DualSense slot; releaseLightbarAnim - true to stop default pulse animation
+	//    Error handling: Handles async I/O timeouts via CancelIoEx and falls back to HidD_SetOutputReport when WriteFile rejects the buffer
 	void SendDualSenseBtOutput(DeviceSlot &slot, bool releaseLightbarAnim)
 	{
 		if (!slot.isBluetooth || !IsDualSensePid(slot.pid) || !slot.canWrite ||
@@ -596,6 +660,10 @@ struct SonyHidManager::Impl
 		}
 	}
 
+	//    Function InitDualSenseBluetooth
+	//    Function Purpose: Requests Feature Report 0x05 to switch a Bluetooth DualSense into full 0x31 reporting and initializes player/lightbar LEDs
+	//    Function Inputs: slot - newly opened Bluetooth DualSense slot
+	//    Error handling: Falls back to a 41-byte Feature Report 0x05 read if full-length query fails
 	void InitDualSenseBluetooth(DeviceSlot &slot)
 	{
 		if (!slot.isBluetooth || !IsDualSensePid(slot.pid) || slot.handle == INVALID_HANDLE_VALUE)
@@ -622,6 +690,9 @@ struct SonyHidManager::Impl
 		slot.lastKeepAliveMs = ::GetTickCount64();
 	}
 
+	//    Function ResetSlotState
+	//    Function Purpose: Marks a device slot disconnected and zeroes its axes/buttons under mutex protection
+	//    Function Inputs: slot - device slot to reset
 	void ResetSlotState(DeviceSlot &slot)
 	{
 		std::lock_guard<std::mutex> lock(mutex);
@@ -632,6 +703,10 @@ struct SonyHidManager::Impl
 		slot.state.pid = slot.pid;
 	}
 
+	//    Function RescanLocked
+	//    Function Purpose: Reconciles active device handles against current Raw Input scan, removing disconnects and opening new devices
+	//    Function Inputs: active - worker-thread-owned list of open device slots
+	//    Error handling: Falls back from read/write to read-only open when write access is denied
 	void RescanLocked(std::vector<std::unique_ptr<DeviceSlot>> &active)
 	{
 		std::vector<std::wstring> openPaths;
@@ -725,6 +800,9 @@ struct SonyHidManager::Impl
 		}
 	}
 
+	//    Function SyncPublicSnapshot
+	//    Function Purpose: Copies worker-thread device metadata and latest parsed controller states into the mutex-protected public snapshot list
+	//    Function Inputs: active - worker-thread active device list
 	void SyncPublicSnapshot(const std::vector<std::unique_ptr<DeviceSlot>> &active)
 	{
 		std::lock_guard<std::mutex> lock(mutex);
@@ -750,6 +828,8 @@ struct SonyHidManager::Impl
 		}
 	}
 
+	//    Function ThreadMain
+	//    Function Purpose: Background worker loop handling periodic rescans, BT keep-alives, burst overlapped HID reads, and clean disconnect/shutdown
 	void ThreadMain()
 	{
 		std::vector<std::unique_ptr<DeviceSlot>> active;
@@ -907,6 +987,9 @@ struct SonyHidManager::Impl
 };
 
 //---------------------------------------------------------------------------
+//    Function SonyHidManager::Instance
+//    Function Purpose: Returns the process-wide SonyHidManager singleton instance
+//    Function Output: Reference to the singleton SonyHidManager
 SonyHidManager &SonyHidManager::Instance()
 {
 	static SonyHidManager sInstance;
@@ -925,6 +1008,8 @@ SonyHidManager::~SonyHidManager()
 	FImpl = nullptr;
 }
 
+//    Function SonyHidManager::EnsureStarted
+//    Function Purpose: Performs an initial synchronous device scan and launches the background HID reader thread (idempotent)
 void SonyHidManager::EnsureStarted()
 {
 	if (FImpl->started.exchange(true, std::memory_order_acq_rel))
@@ -960,6 +1045,8 @@ void SonyHidManager::EnsureStarted()
 	FImpl->worker = std::thread([this]() { FImpl->ThreadMain(); });
 }
 
+//    Function SonyHidManager::Shutdown
+//    Function Purpose: Signals the stop event, joins the background reader thread, and closes the stop event handle
 void SonyHidManager::Shutdown()
 {
 	if (!FImpl->started.exchange(false, std::memory_order_acq_rel))
@@ -982,6 +1069,9 @@ void SonyHidManager::Shutdown()
 	}
 }
 
+//    Function SonyHidManager::EnumerateDevices
+//    Function Purpose: Ensures the manager is running and returns a snapshot list of all detected Sony HID controllers
+//    Function Output: Vector of SonyHidDeviceInfo entries
 std::vector<SonyHidDeviceInfo> SonyHidManager::EnumerateDevices()
 {
 	EnsureStarted();
@@ -1002,6 +1092,11 @@ std::vector<SonyHidDeviceInfo> SonyHidManager::EnumerateDevices()
 	return out;
 }
 
+//    Function SonyHidManager::QueryState
+//    Function Purpose: Copies the latest parsed SonyHidState for a given device index if connected
+//    Function Inputs: index - Sony HID device index
+//    Function Output: outState - populated state (zeroed on failure); returns true if connected
+//    Error handling: Returns false for negative/out-of-range indices or disconnected devices
 bool SonyHidManager::QueryState(int index, SonyHidState &outState)
 {
 	EnsureStarted();
@@ -1026,6 +1121,10 @@ bool SonyHidManager::QueryState(int index, SonyHidState &outState)
 	return true;
 }
 
+//    Function SonyHidManager::HasDeviceWithPid
+//    Function Purpose: Tests whether any connected Sony HID device matches the given USB product ID
+//    Function Inputs: pid - USB product ID to match
+//    Function Output: true if a connected device with pid exists
 bool SonyHidManager::HasDeviceWithPid(uint16_t pid) const
 {
 	std::lock_guard<std::mutex> lock(FImpl->mutex);
@@ -1039,6 +1138,9 @@ bool SonyHidManager::HasDeviceWithPid(uint16_t pid) const
 	return false;
 }
 
+//    Function SonyHidManager::GetDeviceCount
+//    Function Purpose: Returns the current number of tracked Sony HID device slots
+//    Function Output: Device slot count
 size_t SonyHidManager::GetDeviceCount() const
 {
 	std::lock_guard<std::mutex> lock(FImpl->mutex);
